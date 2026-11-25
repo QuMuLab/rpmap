@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from .utils import create_valuations, cleaned_not, create_and
-from .core.anc_eff import ActionMODLType, PossibleActionMODLType, NOT_MODL, Agent, RMLOrPredTerm, ListCompVar, ListCompAgents, ListCompVarAgents, Nesting, SeparatedRMLTerm, MODLTermWNesting
+from .core.anc_eff import *
 from pddl.action import Action
 from pddl.exceptions import PDDLValidationError
 from pddl.logic.base import And, Not, ForallCondition
@@ -10,14 +10,37 @@ from pddl.logic.predicates import Predicate
 import pddl.core as pddl_core
 
 
+def fix_itn_pred(fo: Variable | ListCompAgents | ListCompVar | ListCompVarAgents | SeparatedRMLTerm | Not | Predicate | RMLOrPredTerm, action_param_dict):
+    # fix the object types if the predicate is an action predicate (since those are not defined in the domain, they end up getting created without object types).
+    if isinstance(fo, Variable) or isinstance(fo, RMLOrPredTerm):
+        return fo
+    elif isinstance(fo, Predicate):
+        if fo.name in action_param_dict:
+            terms = []
+            for i in range(len(fo.terms)):
+                terms.append(Variable(fo.terms[i].name, action_param_dict[fo.name][i].type_tags))
+            return Predicate(fo.name, *terms)
+        else:
+            return fo
+    elif isinstance(fo, SeparatedRMLTerm):
+        return SeparatedRMLTerm(fo.nestings, fix_itn_pred(fo.term, action_param_dict))
+    elif isinstance(fo, ListCompAgents):
+        return ListCompAgents(fix_itn_pred(fo.term, action_param_dict))
+    elif isinstance(fo, ListCompVar):
+        return ListCompVar(fix_itn_pred(fo.term, action_param_dict), fo.var)
+    elif isinstance(fo, ListCompVarAgents):
+        return ListCompVarAgents(fix_itn_pred(fo.term, action_param_dict), fo.var)
+    elif isinstance(fo, Not):
+        return cleaned_not(fix_itn_pred(fo.argument, action_param_dict))
+    else:
+        raise NotImplementedError("Unknown formula type: " + str(type(fo)))
+
 def check_intention_error(srt: SeparatedRMLTerm, domain):
-    action_names = [a.name for a in domain.actions]
     if srt.nestings:
         n = srt.nestings[-1]
         if isinstance(n, Nesting) and (isinstance(n.mod_type, ActionMODLType) or isinstance(n.mod_type, PossibleActionMODLType)):
-            for action_name in action_names:
-                if action_name in srt.term.name:
-                    return
+            if srt.term.name in domain.action_param_dict:
+                return
             raise PDDLValidationError(f"Cannot intend a predicate {srt.term}; you can only intend an action.")
 
 def ground_formula(formula: Sequence, assignment, domain):
@@ -111,7 +134,6 @@ def ground_action(a, domain, assignment):
             effect,
             derive_condition=derive_condition
         )
-    
     return new_a
 
 def create_grounded_operators(domain):
@@ -132,29 +154,110 @@ def create_grounded_operators(domain):
             operators.add(ground_action(a, domain, assignment))
     return operators
 
-def create_itn_action_preds(operators, agents, predicates_dict):
-    operators = list(operators)
-    for i in range(len(operators)):
-        if operators[i].name in predicates_dict:
-            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent(ag))], predicates_dict[operators[i].name]) for ag in agents]
-            operators[i] = Action(operators[i].name, operators[i].parameters, operators[i].precondition, create_and(list(operators[i].effect.operands) + action_iaps), derive_condition=operators[i].derive_condition)
-    return set(operators)
+def gather_itn_preds(formula):
+    itn_preds = set()
+    for fo in formula:
+        if isinstance(fo, Predicate):
+            pass
+        elif isinstance(fo, SeparatedRMLTerm):
+            if not isinstance(fo.term, RMLOrPredTerm):
 
-def ground(domain, problem):
+                if fo.nestings:
+                    for n in fo.nestings:
+                        if isinstance(n, NOT_MODL):
+                            continue
+                        elif isinstance(n, Nesting):
+                            mod_type = n.mod_type
+                        elif isinstance(n, MODLTermWNesting):
+                            mod_type = n.modl.mod_type
+                        else:
+                            raise PDDLValidationError(f"Unknown nesting type {type(n)}.")
+                        if isinstance(mod_type, ActionMODLType) or isinstance(mod_type, PossibleActionMODLType):
+                            itn_preds.add(fo.term)
+        elif isinstance(fo, ForallCondition):
+            itn_preds.update(gather_itn_preds([fo.condition]))
+        elif isinstance(fo, Forall):
+            itn_preds.update(gather_itn_preds([fo.effect]))
+        elif isinstance(fo, And):
+            for o in fo.operands:
+                itn_preds.update(gather_itn_preds([o]))
+        elif isinstance(fo, Not):
+            itn_preds.update(gather_itn_preds([fo.argument]))
+        elif isinstance(fo, When):
+            itn_preds.update(gather_itn_preds([fo.condition]))
+            itn_preds.update(gather_itn_preds([fo.effect]))
+        elif isinstance(fo, ListCompVar) or isinstance(fo, ListCompAgents) or isinstance(fo, ListCompVarAgents):
+            itn_preds.update(gather_itn_preds([fo.term]))
+        elif isinstance(fo, SeparatedRMLTerm):
+            continue
+        else:
+            raise NotImplementedError("Unknown formula type: " + str(type(fo)))
+    return itn_preds
+
+def create_itn_action_preds(operators, agents, problem, anc_effs):
+    operators = list(operators)
+    itn_preds = set()
+    # find all intention predicates
+    itn_preds.update(gather_itn_preds(problem.init))
+    itn_preds.update(gather_itn_preds(problem.goal))
+    for a in operators:
+        if isinstance(a.derive_condition, SeparatedRMLTerm):
+            itn_preds.update(gather_itn_preds([a.derive_condition]))
+        itn_preds.update(gather_itn_preds(a.precondition.operands))
+        itn_preds.update(gather_itn_preds(a.effect.operands))
+    for ae in anc_effs:
+        for fo in ([ae.antecedent.rml] + ae.consequent.rml):
+            itn_preds.update(gather_itn_preds([fo]))
+    itn_preds_strs = [str(p) for p in itn_preds]
+    action_intention_f = set()
+    for i in range(len(operators)):
+        o_name = f"({operators[i].name})"
+        if o_name in itn_preds_strs:
+            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent(ag))], Predicate(operators[i].name)) for ag in agents]
+            operators[i] = Action(operators[i].name, operators[i].parameters, operators[i].precondition, create_and(list(operators[i].effect.operands) + action_iaps), derive_condition=operators[i].derive_condition)
+        action_intention_f.add(Predicate(operators[i].name))
+    return set(operators), action_intention_f
+
+def fix_itn_preds_anc_effs(anc_effs, action_param_dict):
+    fixed_anc_effs = []
+    for anc_eff in anc_effs:
+        antecedent = fix_itn_pred(anc_eff.antecedent.rml, action_param_dict) if isinstance(anc_eff.antecedent.rml, SeparatedRMLTerm) else anc_eff.rml
+        cons_poscond = []
+        cons_negcond = []
+        cons_rml = []
+        if anc_eff.consequent.poscond:
+            for r in anc_eff.consequent.poscond:
+                cons_poscond.append(fix_itn_pred(r, action_param_dict))
+        if anc_eff.consequent.negcond:
+            for r in anc_eff.consequent.negcond:
+                cons_negcond.append(fix_itn_pred(r, action_param_dict))
+        for r in anc_eff.consequent.rml:
+            cons_rml.append(fix_itn_pred(r, action_param_dict))
+        fixed_anc_effs.append(
+            AncEff(
+                anc_eff.name,
+                anc_eff.parameters,
+                Antecedent(anc_eff.antecedent.awareness, antecedent, anc_eff.antecedent.anceff_type),
+                Consequent(cons_poscond, cons_negcond, cons_rml, anc_eff.consequent.anceff_type)
+            )
+        )
+    return fixed_anc_effs
+
+def ground(anc_effs, domain, problem):
     constants = set(domain.constants) | set(problem.objects) | set(domain.agents.values())
     domain.gathered_constants = constants
-    lifted_action_names = {a.name for a in domain.actions}
-    domain.lifted_action_names = lifted_action_names
+    domain.action_param_dict = {a.name: a.parameters for a in domain.actions}
+    anc_effs = fix_itn_preds_anc_effs(anc_effs, domain.action_param_dict)
 
     g_formulas = create_grounded_fluents(domain)
     g_operators = create_grounded_operators(domain)
-    g_operators = create_itn_action_preds(g_operators, domain.agents.values(), {p.name: p for p in domain.predicates})
+    g_operators, action_iaps = create_itn_action_preds(g_operators, domain.agents.values(), problem, anc_effs)
     grounded_domain = pddl_core.Domain(
         name=domain.name,
         requirements=domain.requirements,
         types=domain.types,
         constants=domain.constants,
-        predicates=g_formulas,
+        predicates=g_formulas | action_iaps,
         derived_predicates=domain.derived_predicates,
         functions=domain.functions,
         actions=g_operators,
@@ -162,7 +265,7 @@ def ground(domain, problem):
     )
 
     grounded_domain.gathered_constants = constants
-    grounded_domain.lifted_action_names = lifted_action_names
+    grounded_domain.action_param_dict = domain.action_param_dict
     g_init = ground_formula(problem.init, {}, grounded_domain)
     g_goal = ground_formula(problem.goal, {}, grounded_domain)
     grounded_problem = pddl_core.Problem(
@@ -180,4 +283,4 @@ def ground(domain, problem):
         plan=problem.plan,
         projection=problem.projection
     )
-    return grounded_domain, grounded_problem
+    return anc_effs, grounded_domain, grounded_problem

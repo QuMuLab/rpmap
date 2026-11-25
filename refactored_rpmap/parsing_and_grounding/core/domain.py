@@ -72,7 +72,8 @@ def terminal_predicate(self, args):
     check_pred_name(pred_name)
     terms = args[3:-1]
     if pred_name not in domain_preds:
-        raise PDDLValidationError(f"Predicate {pred_name} not defined in the domain!")
+        ak = False
+        # raise PDDLValidationError(f"Predicate {pred_name} not defined in the domain!")
     else:
         for i in range(len(terms)):
             terms[i]._type_tags = domain_preds[pred_name].terms[i].type_tags

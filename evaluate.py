@@ -109,7 +109,7 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
     print("Applying conditional effects...")
     
     if grounded:
-        anc_effs, domain, problem = (anc_effs, *ground(domain, problem))
+        anc_effs, domain, problem = ground(anc_effs, domain, problem)
         domain, problem, anc_effs_count = apply_anc_effs_grounded.ApplyAncEffs(anc_effs, domain, problem).apply_anc_effs()
     else:
         domain = apply_and_check_intention(domain)

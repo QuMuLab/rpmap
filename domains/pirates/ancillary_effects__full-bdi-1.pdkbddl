@@ -1,21 +1,21 @@
 (:ancillary_effects
     (:anceff travel-for-treasure
-        :parameters (?a - agent ?t - treasure ?l - loc)
+        :parameters (?a - agent ?t - treasure ?l1 ?l2 - loc)
         :antecedent (
             :poscond ?pos
             :negcond ?neg
-            :rml [bel, ?a](treasure-at ?t ?l) 
+            :rml [bel, ?a](treasure-at ?t ?l1) 
             :type add
         )
         :consequent (
-            :poscond ?pos + [des, ?a](got-treasure ?a ?t) + (at ?a $loc$) + (connected $loc$ ?l)
+            :poscond ?pos + [des, ?a](got-treasure ?a ?t) + (at ?a ?l2) + (connected ?l2 ?l1)
             :negcond ?neg
-            :rml [itn, ?a](move ?a $loc$ ?l)
+            :rml [itn, ?a](move ?a ?l2 ?l1)
             :type add
         )
     )
     (:anceff begin-search
-        :parameters (?a - agent ?l - loc)
+        :parameters (?a - agent ?l - loc ?t - treasure)
         :antecedent (
             :poscond ?pos
             :negcond ?neg
@@ -23,14 +23,14 @@
             :type add
         )
         :consequent (
-            :poscond ?pos + [bel, ?a](treasure-at $t$ ?l)
+            :poscond ?pos + [bel, ?a](treasure-at ?t ?l)
             :negcond ?neg
-            :rml [itn, ?a](search-for-treasure ?a $t$ ?l)
+            :rml [itn, ?a](search-for-treasure ?a ?t ?l)
             :type add
         )
     )
     (:anceff encounter-enemies
-        :parameters (?a - agent ?l - loc)
+        :parameters (?a ?enemy - agent ?l - loc)
         :antecedent (
             :poscond ?pos
             :negcond ?neg
@@ -38,14 +38,14 @@
             :type add
         )
         :consequent (
-            :poscond ?pos + (at $enemy$ ?l) + (enemy $enemy$)
+            :poscond ?pos + (at ?enemy ?l) + (enemy ?enemy)
             :negcond ?neg
-            :rml [itn, ?a](fight ?a $enemy$ ?l)
+            :rml [itn, ?a](fight ?a ?enemy ?l)
             :type add
         )
     )
     (:anceff enemy-flee
-        :parameters (?a1 ?a2 - agent)
+        :parameters (?a1 ?a2 - agent ?l1 ?l2 - loc)
         :antecedent (
             :poscond ?pos
             :negcond ?neg
@@ -53,9 +53,9 @@
             :type add
         )
         :consequent (
-            :poscond ?pos + (enemy ?a1) + (enemy ?a2) + (at ?a1 $l1$) + (connected $l1$ $l2$) + (enemy-base $l2$)
+            :poscond ?pos + (enemy ?a1) + (enemy ?a2) + (at ?a1 ?l1) + (connected ?l1 ?l2) + (enemy-base ?l2)
             :negcond ?neg
-            :rml [itn, ?a1](move ?a1 $l1$ $l2$)
+            :rml [itn, ?a1](move ?a1 ?l1 ?l2)
             :type add
         )
     )

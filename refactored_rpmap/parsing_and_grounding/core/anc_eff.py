@@ -14,23 +14,23 @@ from ..utils import return_option
 
 class GenericMODLType(Enum):
     BEL = 1
-    # DES = 2
+    DES = 2
     # DSD = 3
     # LOV = 4
 
 class PossibleGenericMODLType(Enum):
     PBEL = 1
-    # PDES = 2
+    PDES = 2
     # PDSD = 3
     # PLOV = 4
 
 class ActionMODLType(Enum):
-    pass
-    # ITN = 1
+    # pass
+    ITN = 1
 
 class PossibleActionMODLType(Enum):
-    pass
-    # PITN = 1
+    # pass
+    PITN = 1
 
 class AncEffType(Enum):
     ADD = 1
@@ -432,7 +432,7 @@ class Consequent(AncEffPart):
         super().__init__(poscond, negcond, rml, anceff_type)
 
 class Antecedent(AncEffPart):
-    def __init__(self, awareness: bool, rml: SeparatedRMLTerm, anceff_type: AncEffType):
+    def __init__(self, awareness: bool, rml: SeparatedRMLTerm | MODLTermWNesting, anceff_type: AncEffType):
         super().__init__([Variable("pos")], [Variable("neg")], rml, anceff_type)
         self._awareness = awareness
 
@@ -450,28 +450,13 @@ class AncEff:
     def __init__(self, name: str, parameters: list[Variable], antecedent: Antecedent, consequent: Consequent):
         self._name = name
         self._parameters = parameters if parameters else list()
-        ant_vars = AncEff._get_vars(antecedent.rml)
-        cons_vars = set()
-        if consequent.poscond:
-            for r in consequent.poscond:
-                cons_vars.update(AncEff._get_vars(r))
-        if consequent.negcond:
-            for r in consequent.negcond:
-                cons_vars.update(AncEff._get_vars(r))
-        for r in consequent.rml:
-            cons_vars.update(AncEff._get_vars(r))
-        for a in ant_vars | cons_vars:
-            if a.name == "ag" or "dlr__" in a.name:
-                continue
-            if not self.parameters or a not in self.parameters:
-                raise PDDLValidationError(f"Variable {a} not in the ancillary effect {self.name} parameters, {self.parameters}.")
         ant_terms_w_nesting_types = {type(term) for term in antecedent.rml.nestings if isinstance(term, MODLTermWNesting)}
         cons_terms_w_nesting_types = {type(term) for rml in consequent.rml if isinstance(rml, SeparatedRMLTerm) for term in rml.nestings if isinstance(term, MODLTermWNesting)}
         if ant_terms_w_nesting_types != cons_terms_w_nesting_types:
             raise PDDLValidationError(f"The antecedent and consequent of the {self.name} ancillary effect feature different" + "{nesting} term types.")
         self._antecedent = antecedent
         self._consequent = consequent
-        self._vars = {a for a in ant_vars | cons_vars}
+        self._antecedent_vars = AncEff._get_vars_helper(self.antecedent.rml)
 
     @property
     def name(self) -> str:
@@ -490,34 +475,47 @@ class AncEff:
         return self._consequent
 
     @property
-    def vars(self) -> set[Variable]:
-        return self._vars
+    def antecedent_vars(self) -> set[Variable]:
+        return self._antecedent_vars
 
     @staticmethod
-    def _get_vars(rml: SeparatedRMLTerm | MODLTermWNesting | Nesting | NOT_MODL):
+    def _get_vars_helper(rml: SeparatedRMLTerm):
         variables = set()
-        if isinstance(rml, NOT_MODL) or isinstance(rml, Variable):
-            return variables
-        elif isinstance(rml, MODLTermWNesting):
+        # if isinstance(rml, NOT_MODL) or isinstance(rml, Variable):
+        #     return variables
+        if isinstance(rml, MODLTermWNesting):
             variables.add(rml.modl.agent.term)
         elif isinstance(rml, Nesting):
             variables.add(rml.agent.term)
-        elif isinstance(rml, ListCompVar):
-            for n in rml.term.nestings:
-                variables.update(AncEff._get_vars(n))
-        elif isinstance(rml, ListCompAgents) or isinstance(rml, ListCompVarAgents):
-            for n in rml.term.nestings:
-                variables.update(AncEff._get_vars(n))
+        # elif isinstance(rml, ListCompVar):
+        #     for n in rml.term.nestings:
+        #         variables.update(AncEff._get_vars_helper(n))
+        # elif isinstance(rml, ListCompAgents) or isinstance(rml, ListCompVarAgents):
+        #     for n in rml.term.nestings:
+        #         variables.update(AncEff._get_vars_helper(n))
         elif isinstance(rml, SeparatedRMLTerm):
             for n in rml.nestings:
-                variables.update(AncEff._get_vars(n))
+                variables.update(AncEff._get_vars_helper(n))
             if isinstance(rml.term, Predicate):
                 variables.update(rml.term.terms)
-        elif isinstance(rml, Not):
-            variables.update(AncEff._get_vars(rml.argument))
+        # elif isinstance(rml, Not):
+        #     variables.update(AncEff._get_vars_helper(rml.argument))
         else:
             raise ValueError(f"Unexpected type {type(rml)}.")
         return variables
+
+    # def _get_vars(self):
+    #     ant_vars = AncEff._get_vars_helper(self.antecedent.rml)
+    #     cons_vars = set()
+    #     if self.consequent.poscond:
+    #         for r in self.consequent.poscond:
+    #             cons_vars.update(AncEff._get_vars_helper(r))
+    #     if self.consequent.negcond:
+    #         for r in self.consequent.negcond:
+    #             cons_vars.update(AncEff._get_vars_helper(r))
+    #     for r in self.consequent.rml:
+    #         cons_vars.update(AncEff._get_vars_helper(r))
+    #     return ant_vars | cons_vars
                 
     def __eq__(self, other):
         return (isinstance(other, AncEff) and 

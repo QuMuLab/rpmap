@@ -22,6 +22,7 @@ class ApplyAncEffs:
         self.rml: SeparatedRMLTerm = None
         self.pred: Predicate = None
         self.nesting_terms: list[list[list[Nesting]]] = None
+        self.current_nesting_idx = 0
         self.raw_conds: list[Not | SeparatedRMLTerm | Predicate] = None
         self.assignment: dict[Variable, str] = {}
         self.max_depth_detected = 0
@@ -30,6 +31,7 @@ class ApplyAncEffs:
         self.rml = None
         self.pred = None
         self.nesting_terms = None
+        self.current_nesting_idx = 0
         self.assignment = {}
         self.raw_conds = None
         self.max_depth_detected = 0
@@ -193,24 +195,27 @@ class ApplyAncEffs:
         else:
             raise ValueError(f"Unknown variable {var}.")
 
+    def get_assignment(self, var):
+        if isinstance(self.assignment[var], list):
+            return self.assignment[var][self.current_nesting_idx]
+        return self.assignment[var]
+
     def ground_srt(self, new_rml: SeparatedRMLTerm):
         nestings = []
         for n in new_rml.nestings:
             if isinstance(n, Nesting):
-                nestings.append(Nesting(n.mod_type, Agent(self.assignment[n.agent.term])) if isinstance(n.agent.term, Variable) else n)
+                nestings.append(Nesting(n.mod_type, Agent(self.get_assignment(n.agent.term))) if isinstance(n.agent.term, Variable) else n)
             elif isinstance(n, MODLTermWNesting):
-                nestings.append(n.__class__(Nesting(n.modl.mod_type, Agent(self.assignment[n.modl.agent.term]))) if isinstance(n.modl.agent.term, Variable) else n)
+                nestings.append(n.__class__(Nesting(n.modl.mod_type, Agent(self.get_assignment(n.modl.agent.term)))) if isinstance(n.modl.agent.term, Variable) else n)
             elif isinstance(n, NOT_MODL):
                 nestings.append(n)
             else:
                 raise ValueError(f"Unknown nesting type {type(n)}.")
         if isinstance(new_rml.term, Predicate):
             terms = list(new_rml.term.terms)
-            ak = new_rml.term.always_known
-            negated = new_rml.term.negated
             for i in range(len(terms)):
                 if isinstance(terms[i], Variable):
-                    terms[i] = self.assignment[terms[i]]
+                    terms[i] = self.get_assignment(terms[i])
             term = Predicate(new_rml.term.name, *tuple(terms), always_known=new_rml.term.always_known, negated=new_rml.term.negated)
         else:
             term = new_rml.term
@@ -255,15 +260,15 @@ class ApplyAncEffs:
         if self.nesting_terms:
             rml_terms = []
             if isinstance(new_rml.nestings[0], LeadingNesting):
-                rml_terms.extend(self.nesting_terms[0])
+                rml_terms.extend(self.nesting_terms[self.current_nesting_idx][0])
                 rml_terms.append(new_rml.nestings[0].modl)
             elif isinstance(new_rml.nestings[0], TrailingNesting):
                 rml_terms.append(new_rml.nestings[0].modl)
-                rml_terms.extend(self.nesting_terms[0])
+                rml_terms.extend(self.nesting_terms[self.current_nesting_idx][0])
             elif isinstance(new_rml.nestings[0], LeadingTrailingNesting):
-                rml_terms.extend(self.nesting_terms[0])
+                rml_terms.extend(self.nesting_terms[self.current_nesting_idx][0])
                 rml_terms.append(new_rml.nestings[0].modl)
-                rml_terms.extend(self.nesting_terms[1])
+                rml_terms.extend(self.nesting_terms[self.current_nesting_idx][1])
             else:
                 raise ValueError(f"Unknown nesting type {type(new_rml.nestings[0])}.")
         else:
@@ -349,8 +354,6 @@ class ApplyAncEffs:
                 term._operands[i] = ApplyAncEffs.simplify_always_known(term.operands[i])
             return list({ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(t)): self.simplify_and_check_depth(t) for t in term.operands}.values())
         elif isinstance(term, When):
-            cond = self.simplify_and_check_depth(term.condition)
-            eff = self.simplify_and_check_depth(term.effect)
             when = When(create_and(self.simplify_and_check_depth(term.condition)), create_and(self.simplify_and_check_depth(term.effect)))
             if len(when.effect.operands) > 1:
                 return [When(when.condition, create_and([e])) for e in when.effect.operands]
@@ -371,35 +374,34 @@ class ApplyAncEffs:
                 
     def apply_anc_eff_all_nestings(self, anc_eff_cons: Consequent, next_term, awareness: bool, derive_condition: str | SeparatedRMLTerm):
         if self.nesting_terms:
-            all_nesting_terms = [n for n in self.nesting_terms]
-            all_nesting_assignments = {var: cond for var, cond in self.assignment.items()}
+            # all_nesting_assignments = {var: cond for var, cond in self.assignment.items()}
             results = []
-            for n in self.nesting_terms:
-                self.nesting_terms = all_nesting_terms.pop(0)
-                for var in all_nesting_assignments:
-                    if type(all_nesting_assignments[var]) == list:
-                        self.assignment[var] = all_nesting_assignments[var].pop(0)
+            for i in range(len(self.nesting_terms)):
+                self.current_nesting_idx = i
+                # for var in all_nesting_assignments:
+                #     if type(all_nesting_assignments[var]) == list:
+                #         self.assignment[var] = all_nesting_assignments[var].pop(0)
                 results.extend(self.apply_anc_eff(anc_eff_cons, next_term, awareness, derive_condition))
             return results
         else:
             return self.apply_anc_eff(anc_eff_cons, next_term, awareness, derive_condition)
 
     def apply_anc_eff_all_anceff_vars(self, anc_eff: AncEff, next_term, awareness: bool, derive_condition: str | SeparatedRMLTerm):
-        all_relevant_vars = anc_eff.vars
-        if isinstance(derive_condition, SeparatedRMLTerm):
-            all_relevant_vars.update([n.agent.term for n in derive_condition.nestings if isinstance(n, Nesting)])
-        dlr_vars = {v for v in all_relevant_vars if "dlr__" in v.name}
-        if dlr_vars:
+        extra_vars = {v for v in anc_eff.parameters if v not in anc_eff.antecedent_vars}
+        # also check for other vars not in the anceff parameters
+        if isinstance(derive_condition, SeparatedRMLTerm) and awareness:
+            extra_vars.update([n.agent.term for n in derive_condition.nestings if isinstance(n, Nesting) and "dlr__" in n.agent.term.name])
+            extra_vars.update([t for t in derive_condition.term.terms if isinstance(derive_condition.term, Predicate) and "dlr__" in t.name])
+        if extra_vars:
             results = []
-            val_generator = create_valuations(self.domain.gathered_constants, dlr_vars)
+            val_generator = create_valuations(self.domain.gathered_constants, extra_vars)
             for valuation in val_generator:
-                for var, val in zip(dlr_vars, valuation):
+                for var, val in zip(extra_vars, valuation):
                     self.assignment[var] = val
                 results.extend(self.apply_anc_eff_all_nestings(anc_eff.consequent, next_term, awareness, derive_condition))
             return results
         else:
             return self.apply_anc_eff_all_nestings(anc_eff.consequent, next_term, awareness, derive_condition)
-
 
     @staticmethod
     def sort_operands(term: And):
@@ -410,11 +412,11 @@ class ApplyAncEffs:
         """Return the operands sorted by their string representation."""
         # note that Not can only be applied to an RML/Predicate/SeparatedRMLTerm
         if isinstance(term, Predicate) or isinstance(term, RML) or isinstance(term, SeparatedRMLTerm) or isinstance(term, Not):
-            return repr(term)
+            return str(term)
         elif isinstance(term, And):
-            return repr(ApplyAncEffs.sort_operands(term))
+            return str(ApplyAncEffs.sort_operands(term))
         elif isinstance(term, When):
-            return repr(When(ApplyAncEffs.sort_operands(term.condition), ApplyAncEffs.sort_operands(term.effect)))
+            return str(When(ApplyAncEffs.sort_operands(term.condition), ApplyAncEffs.sort_operands(term.effect)))
         else:
             raise ValueError(f"Invalid term type: {type(term)}")
 
@@ -486,6 +488,10 @@ class ApplyAncEffs:
                 # print("anceffs for action: ", len(processed_conds))
                 for anc_eff in anc_effs.values():
                     if self.check_ant_match(anc_eff.antecedent.rml, anc_eff.antecedent.anceff_type, next_term, anc_eff.antecedent.awareness, derive_condition):
+                        # print(anc_eff.name)
+                        # print(next_term_rep)
+                        # if anc_eff.name == "kd45closure__belief" and "stronger" in next_term_rep:
+                        #     print()
                         new_terms = self.apply_anc_eff_all_anceff_vars(anc_eff, next_term, anc_eff.antecedent.awareness, derive_condition)
                         # if anc_eff.name == "mutual-awareness-pos__belief":
                         #     print()
@@ -510,7 +516,7 @@ class ApplyAncEffs:
         variants.update({ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(NOT_MODL()(p))): SeparatedRMLTerm([NOT_MODL()], p) for p in preds_only if not p.always_known})
         action_names = set(a.name for a in self.domain.actions)
         for p in preds_only:
-            if p.name in action_names:
+            if str(p)[1:-1] in action_names:
                 for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
                     for negation_status in (True, False):
                         for agent in self.agents.values():
@@ -529,7 +535,7 @@ class ApplyAncEffs:
                                 srt_variant = SeparatedRMLTerm(variant_nestings, p)
                                 if p.name not in action_names:
                                     variants[ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(srt_variant))] = srt_variant
-                                if depth + 1 <= self.problem.depth and p.name in action_names and not isinstance(variant_nestings[-1], ActionMODLType) and not isinstance(variant_nestings[-1], PossibleActionMODLType):
+                                if depth + 1 <= self.problem.depth and str(p)[1:-1] in action_names and not isinstance(variant_nestings[-1], ActionMODLType) and not isinstance(variant_nestings[-1], PossibleActionMODLType):
                                     for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
                                         for agent in self.agents.values():
                                             am_variant_nestings = [v for v in variant_nestings]
@@ -545,6 +551,7 @@ class ApplyAncEffs:
         self.domain._predicates = [ApplyAncEffs.term_to_rml(p) for p in all_rmls.values()]
         anc_effs_count = 0
         for action in self.domain.actions:
+                # print("\n", action.name)
             # if action.name == "fight_alice_cindy_island":
                 for o in action.effect.operands:
                     new_terms = self.apply_anc_effs_to_action(o, action.derive_condition, action.precondition)
@@ -557,7 +564,7 @@ class ApplyAncEffs:
 
         # apply closure to everything in the initial state
         self.problem._init = list(self.problem.init)
-        closure_anc_effs = ["kd45closure__belief"]#, "kd45closure__desire"]#, "kd45closure__intention", "kd45closure__disdain", "kd45closure__love"]
+        closure_anc_effs = ["kd45closure__belief", "kd45closure__desire", "kd45closure__intention"]#, "kd45closure__disdain", "kd45closure__love"]
         init_closure = []
         for init_rml in self.problem.init:
             init_closure.extend(self.apply_anc_effs_to_action(init_rml, "never", And(), closure_anc_effs))
@@ -569,7 +576,10 @@ class ApplyAncEffs:
             # add that to the initial state  
             for rml_str, rml in all_rmls.items():
                 neg_rml = SeparatedRMLTerm([NOT_MODL()] + rml.nestings, rml.term)
-                if not rml.term.always_known and ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(neg_rml)) not in init_strs and rml_str[0] == "<":
+                if not rml.term.always_known and ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(neg_rml)) not in init_strs and rml_str not in init_strs and rml_str[0] == "<":
+                    if "<ITN, alice>(!fight_alice_alice_island)" in rml_str:
+                        print()
+                    init_strs.append(rml_str)
                     self.problem._init.append(rml)
 
         # now we need to convert everything to RMLs
