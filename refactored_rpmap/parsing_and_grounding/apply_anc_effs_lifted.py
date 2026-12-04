@@ -204,7 +204,7 @@ class ApplyAncEffs:
         else:
             # we need to come up with a new variable name, so that the meaning isn't accidentally overloaded with an existing action parameter...
             # these variables will be used to construct a Forall downstream.
-            var_name = "_".join(var.type_tags) + "_anc_eff"
+            var_name = "_".join(list(var.type_tags) + ["anc_eff_var"])
             relevant_vars = [v for v in self.current_vars if var_name in v.name]
             max_idx = 0
             for v in relevant_vars:
@@ -519,7 +519,7 @@ class ApplyAncEffs:
                         # print("New terms generated:")
                         for new_term in new_terms:
                             if ApplyAncEffs.sorted_str(ApplyAncEffs.term_to_rml(new_term)) not in processed_conds:
-                                if len([v for v in ApplyAncEffs.get_vars(new_term) if "agent" in v.type_tags]) <= self.agent_ref_cap:
+                                if (self.agent_ref_cap and len([v for v in ApplyAncEffs.get_vars(new_term) if "agent" in v.type_tags]) <= self.agent_ref_cap) or not self.agent_ref_cap:
                                     anc_effs_count += 1
                                     new_term.id = ApplyAncEffs.gen_id(new_term)
                                     new_term.comment = anc_eff.name + f" id({new_term.id}) / parent({next_term.id})"

@@ -35,11 +35,11 @@ def fix_itn_pred(fo: Variable | ListCompAgents | ListCompVar | ListCompVarAgents
     else:
         raise NotImplementedError("Unknown formula type: " + str(type(fo)))
 
-def check_intention_error(srt: SeparatedRMLTerm, domain):
+def check_intention_error(srt: SeparatedRMLTerm, action_names: Sequence[str]):
     if srt.nestings:
         n = srt.nestings[-1]
         if isinstance(n, Nesting) and (isinstance(n.mod_type, ActionMODLType) or isinstance(n.mod_type, PossibleActionMODLType)):
-            if srt.term.name in domain.action_param_dict:
+            if srt.term.name in action_names:
                 return
             raise PDDLValidationError(f"Cannot intend a predicate {srt.term}; you can only intend an action.")
 
@@ -94,7 +94,7 @@ def ground_formula(formula: Sequence, assignment, domain):
                 grounded_formulas.append(When(create_and(cond), create_and([e])))
         elif isinstance(fo, SeparatedRMLTerm):
             fo = SeparatedRMLTerm(list(ground_formula(fo.nestings, assignment, domain)), list(ground_formula([fo.term], assignment, domain))[0])
-            check_intention_error(fo, domain)
+            check_intention_error(fo, domain.action_param_dict.keys())
             grounded_formulas.append(fo)
         elif isinstance(fo, Nesting):
             if fo.child:
@@ -215,7 +215,7 @@ def create_itn_action_preds(operators, agents, problem, anc_effs):
         if o_name in itn_preds_strs:
             action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent(ag))], Predicate(operators[i].name)) for ag in agents]
             operators[i] = Action(operators[i].name, operators[i].parameters, operators[i].precondition, create_and(list(operators[i].effect.operands) + action_iaps), derive_condition=operators[i].derive_condition)
-        action_intention_f.add(Predicate(operators[i].name))
+            action_intention_f.add(Predicate(operators[i].name))
     return set(operators), action_intention_f
 
 def fix_itn_preds_anc_effs(anc_effs, action_param_dict):
