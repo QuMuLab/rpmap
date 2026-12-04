@@ -112,7 +112,7 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
         anc_effs, domain, problem = ground(anc_effs, domain, problem)
         domain, problem, anc_effs_count = apply_anc_effs_grounded.ApplyAncEffs(anc_effs, domain, problem).apply_anc_effs()
     else:
-        domain, anc_effs = apply_and_check_intention(anc_effs, domain, problem)
+        anc_effs, domain = apply_and_check_intention(anc_effs, domain, problem)
         domain, problem, anc_effs_count = apply_anc_effs_lifted.ApplyAncEffs(anc_effs, domain, problem, agent_ref_cap).apply_anc_effs()
     pddl.core.Domain.post_processing_print = True
     pddl.core.Domain.grounded = grounded
@@ -129,23 +129,23 @@ def evaluate(dom, prob, grounded, agent_ref_cap):
     eval_single(dom, prob, get_num_agents(prob), AncEffDomProbParser(create_updated_grammar_file(grounded)), grounded, agent_ref_cap)
 
 if __name__ == "__main__":
-    evaluate("pirates", 1, False, None)
+    # evaluate("president", 3, False, None)
 
-    # p = argparse.ArgumentParser()
-    # p.add_argument("domain")
-    # p.add_argument("i", type=int)
-    # p.add_argument("mode", choices=["solve", "write-plan"])
-    # group = p.add_mutually_exclusive_group()
-    # group.add_argument("--disable-cap", action="store_true")
-    # group.add_argument("--ground", action="store_true")
-    # group.add_argument("--set-cap", type=int, metavar="N")
-    # args = p.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("domain")
+    p.add_argument("i", type=int)
+    p.add_argument("mode", choices=["solve", "write-plan"])
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--disable-cap", action="store_true")
+    group.add_argument("--ground", action="store_true")
+    group.add_argument("--set-cap", type=int, metavar="N")
+    args = p.parse_args()
 
-    # if args.mode == "solve":
-    #     if args.disable_cap:
-    #         args.set_cap = sys.maxsize
-    #     if not args.set_cap:
-    #         args.set_cap = AGENT_REF_CAP
-    #     evaluate(args.domain, args.i, args.ground, args.set_cap)
-    # else:
-    #     write_plan_output(args.domain)
+    if args.mode == "solve":
+        if args.disable_cap:
+            args.set_cap = sys.maxsize
+        if not args.set_cap:
+            args.set_cap = AGENT_REF_CAP
+        evaluate(args.domain, args.i, args.ground, args.set_cap)
+    else:
+        write_plan_output(args.domain)

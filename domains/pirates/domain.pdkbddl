@@ -1,7 +1,7 @@
 
 (define (domain pirates)
 
-	(:agents alice bob)
+	(:agents alice bob cindy derek evelyn)
     (:requirements :typing :universal-preconditions)
     (:types loc agent treasure)
     (:constants )
@@ -34,7 +34,7 @@
         :derive-condition never
         :parameters       (?a - agent ?t - treasure ?l1 ?l2 - loc)
         :precondition     (and (not (got-treasure ?a ?t)) (has-parrot ?a) (at ?a ?l1) (connected ?l1 ?l2) (treasure-at ?t ?l2))
-        :effect           (and [bel, ?a](treasure-at ?t ?l2) (forall (?ag - agent) (when (at ?ag ?l1) [bel, ?ag](treasure-at ?t ?l2))))
+        :effect           (and [bel, ?a](treasure-at ?t ?l2) (forall (?agn - agent) (when (at ?agn ?l1) [bel, ?agn](treasure-at ?t ?l2))))
     )
 
     (:action fight
@@ -43,8 +43,8 @@
         :precondition       (and (at ?a1 ?l) (at ?a2 ?l) (pirate ?a1) (enemy ?a2) [itn, ?a1](fight ?a1 ?a2 ?l) (not (defeated ?a1)) (not (defeated ?a2)))
         :effect             (and (when (stronger ?a1 ?a2)(and (defeated ?a2)))
                                  (when (stronger ?a2 ?a1)(defeated ?a1))
-                                 (forall (?ag - agent) 
-                                    (when (stronger ?a1 ?a2) !<itn, ?ag>(fight ?ag ?a2 ?l))
+                                 (forall (?agn - agent) 
+                                    (when (stronger ?a1 ?a2) !<itn, ?agn>(fight ?agn ?a2 ?l))
                                  )
                             )
     )
@@ -52,7 +52,7 @@
     (:action search-for-treasure
         :derive-condition   never
         :parameters         (?a - agent ?t - treasure ?l  - loc)
-        :precondition       (and (at ?a ?l) (treasure-at ?t ?l) [itn, ?a](search-for-treasure ?a ?t ?l) (not (defeated ?a)) (forall (?ag - agent) !<itn, ?a>(fight ?a ?ag ?l)))
+        :precondition       (and (at ?a ?l) (treasure-at ?t ?l) [itn, ?a](search-for-treasure ?a ?t ?l) (not (defeated ?a)) (forall (?agn - agent) !<itn, ?a>(fight ?a ?agn ?l)))
         :effect             (and (got-treasure ?a ?t))
     )
 

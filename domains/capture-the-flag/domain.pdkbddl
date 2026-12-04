@@ -7,16 +7,16 @@
     (:constants )
 
     (:predicates
-        {AK}(defender ?ag - agent)
+        {AK}(defender ?a1 - agent)
         {AK}(capturer ?a1 - agent)
-        {AK}(caught ?ag - agent)
+        {AK}(caught ?a1 - agent)
         {AK}(home-base ?l - loc)
         {AK}(connected ?l1 ?l2 - loc)
-        {AK}(scout ?ag - agent)
+        {AK}(scout ?a1 - agent)
         {AK}(capture-win)
-        {AK}(holding-flag ?ag - agent)
-        {AK}(hiding-at ?ag - agent ?l - loc)
-        {AK}(at ?ag - agent ?l - loc)
+        {AK}(holding-flag ?a1 - agent)
+        {AK}(hiding-at ?a1 - agent ?l - loc)
+        {AK}(at ?a1 - agent ?l - loc)
         (flag-at ?l - loc)
         (hiding-spot-at ?l - loc)        
     )
@@ -30,18 +30,18 @@
 
     (:action grab-flag
         :derive-condition   (at $agent$ ?l)
-        :parameters         (?ag - agent ?l - loc)
-        :precondition       (and (capturer ?ag) (flag-at ?l) (at ?ag ?l) (not (caught ?ag)) [bel, ?ag](flag-at ?l))
+        :parameters         (?a1 - agent ?l - loc)
+        :precondition       (and (capturer ?a1) (flag-at ?l) (at ?a1 ?l) (not (caught ?a1)) [bel, ?a1](flag-at ?l))
         :effect             (and 
                                 (not (flag-at ?l))
-                                (holding-flag ?ag)
+                                (holding-flag ?a1)
         )
     )
 
     (:action capture-and-win
         :derive-condition   never
-        :parameters         (?ag - agent ?l - loc)
-        :precondition       (and (capturer ?ag) (holding-flag ?ag) (at ?ag ?l) (not (caught ?ag)) (home-base ?l))
+        :parameters         (?a1 - agent ?l - loc)
+        :precondition       (and (capturer ?a1) (holding-flag ?a1) (at ?a1 ?l) (not (caught ?a1)) (home-base ?l))
         :effect             (and 
                                 (capture-win)
         )
@@ -76,10 +76,10 @@
 
     (:action scout-find-flag
         :derive-condition never
-        :parameters         (?ag - agent ?l - loc)
-        :precondition       (and (scout ?ag) (at ?ag ?l) (flag-at ?l) (not (caught ?ag)))
+        :parameters         (?a1 - agent ?l - loc)
+        :precondition       (and (scout ?a1) (at ?a1 ?l) (flag-at ?l) (not (caught ?a1)))
         :effect (and 
-            [bel, ?ag](flag-at ?l)
+            [bel, ?a1](flag-at ?l)
         )
     )
 

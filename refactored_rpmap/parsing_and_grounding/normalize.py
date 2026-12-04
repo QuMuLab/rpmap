@@ -74,7 +74,7 @@ def create_itn_action_preds(operators, problem, anc_effs, action_param_dict):
     for i in range(len(operators)):
         if operators[i].name in itn_preds_strs:
             action_pred = get_action_pred(operators[i].name, action_param_dict)
-            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent("itn_agent"))], action_pred)]
+            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent(Variable("itn_agent", ["agent"])))], action_pred)]
             operators[i] = Action(operators[i].name, operators[i].parameters, operators[i].precondition, create_and(list(operators[i].effect.operands) + action_iaps), derive_condition=operators[i].derive_condition)
             action_intention_f.add(action_pred)
     return set(operators), action_intention_f
@@ -116,10 +116,12 @@ def check_format(formula: Sequence, action_names: Sequence[str]):
             raise NotImplementedError("Unknown formula type: " + str(type(fo)))
     return formulas
 
-def fix_itn_preds_anc_effs_helper(fo: Variable | ListCompAgents | ListCompVar | ListCompVarAgents | SeparatedRMLTerm | Not | Predicate | RMLOrPredTerm, action_param_dict):
+def fix_itn_preds(fo: Variable | ListCompAgents | ListCompVar | ListCompVarAgents | SeparatedRMLTerm | Not | Predicate | RMLOrPredTerm, action_param_dict):
     # fix the object types if the predicate is an action predicate (since those are not defined in the domain, they end up getting created without object types).
     if isinstance(fo, Variable) or isinstance(fo, RMLOrPredTerm):
         return fo
+    elif isinstance(fo, Sequence):
+        return [fix_itn_preds(f, action_param_dict) for f in fo]
     elif isinstance(fo, Predicate):
         if fo.name in action_param_dict:
             terms = []
@@ -129,33 +131,41 @@ def fix_itn_preds_anc_effs_helper(fo: Variable | ListCompAgents | ListCompVar | 
         else:
             return fo
     elif isinstance(fo, SeparatedRMLTerm):
-        return SeparatedRMLTerm(fo.nestings, fix_itn_preds_anc_effs_helper(fo.term, action_param_dict))
+        return SeparatedRMLTerm(fo.nestings, fix_itn_preds(fo.term, action_param_dict))
+    elif isinstance(fo, And):
+        return create_and(fix_itn_preds(fo.operands, action_param_dict))
     elif isinstance(fo, ListCompAgents):
-        return ListCompAgents(fix_itn_preds_anc_effs_helper(fo.term, action_param_dict))
+        return ListCompAgents(fix_itn_preds(fo.term, action_param_dict))
     elif isinstance(fo, ListCompVar):
-        return ListCompVar(fix_itn_preds_anc_effs_helper(fo.term, action_param_dict), fo.var)
+        return ListCompVar(fix_itn_preds(fo.term, action_param_dict), fo.var)
     elif isinstance(fo, ListCompVarAgents):
-        return ListCompVarAgents(fix_itn_preds_anc_effs_helper(fo.term, action_param_dict), fo.var)
+        return ListCompVarAgents(fix_itn_preds(fo.term, action_param_dict), fo.var)
     elif isinstance(fo, Not):
-        return cleaned_not(fix_itn_preds_anc_effs_helper(fo.argument, action_param_dict))
+        return cleaned_not(fix_itn_preds(fo.argument, action_param_dict))
+    elif isinstance(fo, When):
+        return When(fix_itn_preds(fo.condition, action_param_dict), fix_itn_preds(fo.effect, action_param_dict))
+    elif isinstance(fo, ForallCondition):
+        return ForallCondition(fix_itn_preds(fo.condition, action_param_dict), fo.variables)
+    elif isinstance(fo, Forall):
+        return Forall(fix_itn_preds(fo.effect, action_param_dict), fo.variables)
     else:
         raise NotImplementedError("Unknown formula type: " + str(type(fo)))
 
 def fix_itn_preds_anc_effs(anc_effs, action_param_dict):
     fixed_anc_effs = []
     for anc_eff in anc_effs:
-        antecedent = fix_itn_preds_anc_effs_helper(anc_eff.antecedent.rml, action_param_dict) if isinstance(anc_eff.antecedent.rml, SeparatedRMLTerm) else anc_eff.rml
+        antecedent = fix_itn_preds(anc_eff.antecedent.rml, action_param_dict) if isinstance(anc_eff.antecedent.rml, SeparatedRMLTerm) else anc_eff.rml
         cons_poscond = []
         cons_negcond = []
         cons_rml = []
         if anc_eff.consequent.poscond:
             for r in anc_eff.consequent.poscond:
-                cons_poscond.append(fix_itn_preds_anc_effs_helper(r, action_param_dict))
+                cons_poscond.append(fix_itn_preds(r, action_param_dict))
         if anc_eff.consequent.negcond:
             for r in anc_eff.consequent.negcond:
-                cons_negcond.append(fix_itn_preds_anc_effs_helper(r, action_param_dict))
+                cons_negcond.append(fix_itn_preds(r, action_param_dict))
         for r in anc_eff.consequent.rml:
-            cons_rml.append(fix_itn_preds_anc_effs_helper(r, action_param_dict))
+            cons_rml.append(fix_itn_preds(r, action_param_dict))
         fixed_anc_effs.append(
             AncEff(
                 anc_eff.name,
@@ -166,14 +176,14 @@ def fix_itn_preds_anc_effs(anc_effs, action_param_dict):
         )
     return fixed_anc_effs
 
-# def fix_itn_preds_domain(domain, action_param_dict):
-#     fixed_actions = []
-#     for a in domain.actions:
-#         precondition = fix_itn_pred(a.precondition, action_param_dict)
-#         effect = fix_itn_pred(a.effect, action_param_dict)
-#         derive_condition = fix_itn_pred(a.derive_condition, action_param_dict) if a.derive_condition and isinstance(a.derive_condition, SeparatedRMLTerm) else a.derive_condition
-#         fixed_actions.append(Action(a.name, a.parameters, precondition, effect, derive_condition=derive_condition))
-#     return fixed_actions
+def fix_itn_preds_domain(actions, action_param_dict):
+    fixed_actions = []
+    for a in actions:
+        precondition = fix_itn_preds(a.precondition, action_param_dict)
+        effect = fix_itn_preds(a.effect, action_param_dict)
+        derive_condition = fix_itn_preds(a.derive_condition, action_param_dict) if a.derive_condition and isinstance(a.derive_condition, SeparatedRMLTerm) else a.derive_condition
+        fixed_actions.append(Action(a.name, a.parameters, precondition, effect, derive_condition=derive_condition))
+    return fixed_actions
 
 def check_action_format(action: Action, action_names: Sequence[str]):
     precondition = create_and(check_format(action.precondition.operands, action_names))
@@ -192,6 +202,7 @@ def apply_and_check_intention(anc_effs, domain, problem):
     domain.action_param_dict = action_param_dict
     anc_effs = fix_itn_preds_anc_effs(anc_effs, domain.action_param_dict)
     actions, action_iaps = create_itn_action_preds([check_action_format(normalize_action_form(a), [o.name for o in domain.actions]) for a in domain.actions], problem, anc_effs, domain.action_param_dict)
+    actions = fix_itn_preds_domain(actions, domain.action_param_dict)
     domain = pddl_core.Domain(
         name=domain.name,
         requirements=domain.requirements,
@@ -204,4 +215,4 @@ def apply_and_check_intention(anc_effs, domain, problem):
         agents=domain.agents
     )
     domain.action_param_dict = action_param_dict
-    return domain, anc_effs
+    return anc_effs, domain
