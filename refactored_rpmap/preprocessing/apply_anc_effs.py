@@ -1,8 +1,8 @@
 from pddl.core import Domain, Problem
 from pddl.logic.base import And
 from pddl.logic.effects import When
-from ...parsing.core.anc_eff import *
-from ...parsing.utils import cleaned_not, create_and, create_valuations
+from ..parsing.core.anc_eff import *
+from ..parsing.utils import cleaned_not, create_and, create_valuations
 
 class ApplyAncEffs:
     def __init__(self, anc_effs: list[AncEff], domain: Domain, problem: Problem, effs_to_apply: list[str] = None, lifted: bool = True, agent_ref_cap: int = 5):

@@ -9,7 +9,7 @@ from pddl.logic.predicates import Predicate
 from pddl.logic.terms import Variable, Term
 from ...parsing.core.anc_eff import *
 from ...parsing.utils import cleaned_not, create_and
-from refactored_rpmap.preprocessing.utils.preprocessing_utils import *
+from refactored_rpmap.preprocessing.preprocessing_utils import *
 
 
 def get_action_pred(action_name: str, action_param_dict):

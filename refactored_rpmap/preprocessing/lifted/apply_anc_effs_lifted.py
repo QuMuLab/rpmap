@@ -1,7 +1,7 @@
 from ...parsing.core.anc_eff import *
 from ...parsing.utils import cleaned_not, create_and, create_valuations
 from ..grounded.ground import ground_formula
-from ..utils.anc_eff_application_utils import *
+from ..apply_anc_effs import *
 from pddl.core import Domain, Problem
 from pddl.exceptions import PDDLValidationError
 from pddl.logic.base import Not, And
