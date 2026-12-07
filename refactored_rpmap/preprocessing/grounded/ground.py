@@ -8,7 +8,7 @@ from pddl.logic.effects import Forall, When
 from pddl.logic.terms import Constant, Variable
 from pddl.logic.predicates import Predicate
 import pddl.core as pddl_core
-from preprocessing_utils import *
+from refactored_rpmap.preprocessing.utils.preprocessing_utils import *
 
 
 def create_itn_action_preds(operators, agents, problem, anc_effs):
