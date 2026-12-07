@@ -35,6 +35,7 @@ TRUE_: "true"
 FALSE_: "false"
 AG: "?ag"
 AGENTS: "?agents"
+AGENT: "agent"
 POS: "?pos"
 NEG: "?neg"
 

@@ -1,6 +1,6 @@
-from .core.anc_eff import *
-from .ground import ground_formula
-from .utils import cleaned_not, create_and, create_valuations
+from ...parsing.core.anc_eff import *
+from ..grounded.ground import ground_formula
+from ...parsing.utils import cleaned_not, create_and, create_valuations
 from pddl.core import Domain, Problem
 from pddl.exceptions import PDDLValidationError
 from pddl.logic.base import Not, And
@@ -661,7 +661,7 @@ class ApplyAncEffs:
 
         # apply closure to everything in the initial state
         self.problem._init = list(self.problem.init)
-        closure_anc_effs = ["kd45closure__belief", "kd45closure__desire"]#, "kd45closure__intention"]#, "kd45closure__disdain", "kd45closure__love"]
+        closure_anc_effs = ["kd45closure__belief", "kd45closure__desire", "kd45closure__intention", "kd45closure__disdain", "kd45closure__love"]
         init_closure = []
         for init_rml in self.problem.init:
             init_closure.extend(self.apply_anc_effs_to_action(init_rml, anc_effs=closure_anc_effs))

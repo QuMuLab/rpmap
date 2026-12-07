@@ -198,7 +198,7 @@ def construct_problem_grammar():
     inject_problem_grammar("problem_forall", "LPAR FORALL LPAR typed_list_variable RPAR problem_effect RPAR", problem_forall)
     inject_problem_grammar("problem_effect", "and_paft | problem__atomic_formula_term", return_option)
     
-    inject_problem_grammar("problem__atomic_formula_term", "modl* problem__terminal_predicate", atomic_formula_term)
+    inject_problem_grammar("problem__atomic_formula_term", "basic_modl* problem__terminal_predicate", atomic_formula_term)
     inject_problem_grammar("problem__terminal_predicate", "LPAR [EXC] predicate problem__const_or_var_term* RPAR", terminal_predicate)
     inject_problem_grammar("problem__const_or_var_term", "problem__constant | var", return_option)
     inject_problem_grammar("problem__gd", "problem__atomic_formula_term | LPAR OR problem__gd* RPAR | LPAR NOT problem__gd RPAR | LPAR AND problem__gd* RPAR | LPAR IMPLY problem__gd problem__gd RPAR | LPAR EXISTS LPAR typed_list_variable RPAR problem__gd RPAR | LPAR FORALL LPAR typed_list_variable RPAR problem__gd RPAR | LPAR binary_comp f_exp f_exp RPAR", problem__gd)

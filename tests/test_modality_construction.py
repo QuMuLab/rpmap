@@ -1,5 +1,5 @@
-from refactored_rpmap.parsing_and_grounding.core.anc_eff import *
-from refactored_rpmap.parsing_and_grounding.utils import cleaned_not
+from refactored_rpmap.parsing.core.anc_eff import *
+from refactored_rpmap.parsing.utils import cleaned_not
 import pytest
 
 

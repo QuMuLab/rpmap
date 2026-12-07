@@ -358,12 +358,14 @@ def construct_domain_grammar(grounded):
         ""
     )
     inject_domain_grammar("atomic_formula_skeleton", "[AK] LPAR NAME typed_list_variable RPAR", atomic_formula_skeleton)
-    inject_domain_grammar("dollar_term", "DLR NAME DLR", dollar_term_transformer)
+    inject_domain_grammar("dollar_term", "DLR AGENT DLR", dollar_term_transformer)
     inject_domain_grammar("DLR", "\"$\"", basic_token_transformer)
     inject_domain_grammar("derived_term", "const_or_var_term | dollar_term", return_option)
     inject_domain_grammar("ALWAYS", "\"always\"", return_token_val)
     inject_domain_grammar("NEVER", "\"never\"", return_token_val)
     inject_domain_grammar("derived_modl", "[EXC] LSQB modl_term COMMA derived_term RSQB | [EXC] LESSER_OP modl_term COMMA derived_term GREATER_OP", modl)
+    inject_domain_grammar("basic_modl", "[EXC] LSQB modl_term COMMA const_or_var_term RSQB | [EXC] LESSER_OP modl_term COMMA const_or_var_term GREATER_OP", modl)
+
     inject_domain_grammar("derived_terminal_predicate", "LPAR [EXC] predicate derived_term* RPAR", terminal_predicate)
     inject_domain_grammar("derived_atomic_formula_term", "derived_modl* derived_terminal_predicate", atomic_formula_term)
     inject_domain_grammar("derived_conditions", "ALWAYS | NEVER | derived_atomic_formula_term", return_option)
@@ -378,6 +380,6 @@ def construct_domain_grammar(grounded):
         ""
     )
     inject_domain_grammar("terminal_predicate", "LPAR [EXC] predicate const_or_var_term* RPAR", terminal_predicate)
-    inject_domain_grammar("atomic_formula_term", "modl* terminal_predicate", atomic_formula_term)
+    inject_domain_grammar("atomic_formula_term", "basic_modl* terminal_predicate", atomic_formula_term)
     inject_domain_grammar("const_or_var_term", "constant | var", return_option)
     inject_domain_grammar("constant", "NAME", constant)

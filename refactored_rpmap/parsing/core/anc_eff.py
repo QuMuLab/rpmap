@@ -15,14 +15,14 @@ from ..utils import return_option
 class GenericMODLType(Enum):
     BEL = 1
     DES = 2
-    # DSD = 3
-    # LOV = 4
+    DSD = 3
+    LOV = 4
 
 class PossibleGenericMODLType(Enum):
     PBEL = 1
     PDES = 2
-    # PDSD = 3
-    # PLOV = 4
+    PDSD = 3
+    PLOV = 4
 
 class ActionMODLType(Enum):
     # pass
@@ -731,6 +731,7 @@ class AncEffTransformer(Transformer):
         setattr(AncEffTransformer, "modls_leading_nesting", modls_leading_nesting)
         setattr(AncEffTransformer, "modls_leading_trailing_nesting", modls_leading_trailing_nesting)
         setattr(AncEffTransformer, "modls", modls)
+        setattr(AncEffTransformer, "basic_modls", modls)
         setattr(AncEffTransformer, "all_modl_nesting_options", return_option)
         setattr(AncEffTransformer, "modl_with_wildcard_nesting", return_option)
         setattr(AncEffTransformer, "list_comp_rml_var", list_comp_var)

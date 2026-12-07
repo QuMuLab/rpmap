@@ -3,14 +3,14 @@
     (:requirements :typing :universal-preconditions :disjunctive-preconditions)
     (:types loc policy)
     (:predicates
-        {AK}(candidate ?ag - agent)
-        {AK}(at ?ag - agent ?l - loc)
+        {AK}(candidate ?a1 - agent)
+        {AK}(at ?a1 - agent ?l - loc)
         {AK}(connected ?l1 ?l2 - loc)
-        {AK}(benefit ?p - policy ?ag - agent)
-        {AK}(president ?ag - agent)
-        {AK}(single-issue-voter ?ag - agent ?p - policy)
+        {AK}(benefit ?p - policy ?a1 - agent)
+        {AK}(president ?a1 - agent)
+        {AK}(single-issue-voter ?a1 - agent ?p - policy)
         (listen ?a1 ?a2 - agent)
-        (political-policy ?ag - agent ?p - policy)
+        (political-policy ?a1 - agent ?p - policy)
         (placed-vote ?a1 ?a2 - agent)
     )
 
@@ -23,16 +23,16 @@
 
     (:action adopt-disdain-for-policy
         :derive-condition   (at $agent$ ?l)
-        :parameters         (?ag ?cd - agent ?p - policy ?l - loc)
-        :precondition       (and (not (benefit ?p ?ag)) (candidate ?cd) (at ?ag ?l))
-        :effect             (and [dsd, ?ag](political-policy ?cd ?p))
+        :parameters         (?a1 ?cd - agent ?p - policy ?l - loc)
+        :precondition       (and (not (benefit ?p ?a1)) (candidate ?cd) (at ?a1 ?l))
+        :effect             (and [dsd, ?a1](political-policy ?cd ?p))
     )
 
     (:action adopt-desire-for-policy
         :derive-condition   (at $agent$ ?l)
-        :parameters         (?ag ?cd - agent ?p - policy ?l - loc)
-        :precondition       (and (benefit ?p ?ag) (candidate ?cd) (at ?ag ?l))
-        :effect             (and [des, ?ag](political-policy ?cd ?p))
+        :parameters         (?a1 ?cd - agent ?p - policy ?l - loc)
+        :precondition       (and (benefit ?p ?a1) (candidate ?cd) (at ?a1 ?l))
+        :effect             (and [des, ?a1](political-policy ?cd ?p))
     )
 
     (:action speak-for-policy
@@ -64,33 +64,33 @@
 
     (:action decide-vote
         :derive-condition   never
-        :parameters         (?ag ?cd - agent)
-        :precondition       (and (candidate ?cd) (forall (?p - policy) [des, ?ag](political-policy ?cd ?p)))
-        :effect             (and [itn, ?ag](vote ?ag ?cd) 
-                                (forall (?a2 - agent) (when (not (candidate ?a2)) [des, ?ag][itn, ?a2](vote ?a2 ?cd)))
+        :parameters         (?a1 ?cd - agent)
+        :precondition       (and (candidate ?cd) (forall (?p - policy) [des, ?a1](political-policy ?cd ?p)))
+        :effect             (and [itn, ?a1](vote ?a1 ?cd) 
+                                (forall (?a2 - agent) (when (not (candidate ?a2)) [des, ?a1][itn, ?a2](vote ?a2 ?cd)))
                             )
     )
 
     (:action vote
         :derive-condition   never
-        :parameters         (?ag ?cd - agent)
-        :precondition       (and (candidate ?cd) [itn, ?ag](vote ?ag ?cd))
-        :effect             (and (placed-vote ?ag ?cd))
+        :parameters         (?a1 ?cd - agent)
+        :precondition       (and (candidate ?cd) [itn, ?a1](vote ?a1 ?cd))
+        :effect             (and (placed-vote ?a1 ?cd))
     )
 
     (:action decide-vote-single-issue
         :derive-condition   never
-        :parameters         (?ag ?cd - agent ?p - policy)
-        :precondition       (and (candidate ?cd) (single-issue-voter ?ag ?p) [des, ?ag](political-policy ?cd ?p))
-        :effect             (and [itn, ?ag](vote ?ag ?cd)
-                                (forall (?a2 - agent) (when (not (candidate ?a2)) [des, ?ag][itn, ?a2](vote ?a2 ?cd)))
+        :parameters         (?a1 ?cd - agent ?p - policy)
+        :precondition       (and (candidate ?cd) (single-issue-voter ?a1 ?p) [des, ?a1](political-policy ?cd ?p))
+        :effect             (and [itn, ?a1](vote ?a1 ?cd)
+                                (forall (?a2 - agent) (when (not (candidate ?a2)) [des, ?a1][itn, ?a2](vote ?a2 ?cd)))
                             )
     )
 
     (:action get-elected
         :derive-condition never
         :parameters         (?cd - agent)
-        :precondition       (and (candidate ?cd) (forall (?ag - agent) (placed-vote ?ag ?cd)))
+        :precondition       (and (candidate ?cd) (forall (?a1 - agent) (placed-vote ?a1 ?cd)))
         :effect             (and (president ?cd))
     )
 )

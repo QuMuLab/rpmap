@@ -1,5 +1,5 @@
-from .core.anc_eff import *
-from .utils import cleaned_not, create_and, create_valuations
+from ...parsing.core.anc_eff import *
+from ...parsing.utils import cleaned_not, create_and, create_valuations
 from pddl.core import Domain, Problem
 from pddl.exceptions import PDDLValidationError
 from pddl.logic.base import Not, And
@@ -374,13 +374,9 @@ class ApplyAncEffs:
                 
     def apply_anc_eff_all_nestings(self, anc_eff_cons: Consequent, next_term, awareness: bool, derive_condition: str | SeparatedRMLTerm):
         if self.nesting_terms:
-            # all_nesting_assignments = {var: cond for var, cond in self.assignment.items()}
             results = []
             for i in range(len(self.nesting_terms)):
                 self.current_nesting_idx = i
-                # for var in all_nesting_assignments:
-                #     if type(all_nesting_assignments[var]) == list:
-                #         self.assignment[var] = all_nesting_assignments[var].pop(0)
                 results.extend(self.apply_anc_eff(anc_eff_cons, next_term, awareness, derive_condition))
             return results
         else:
