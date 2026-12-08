@@ -127,3 +127,66 @@ def fix_itn_preds_anc_effs(anc_effs, action_param_dict):
             )
         )
     return fixed_anc_effs
+
+def ground_formula(formula: Sequence, assignment, domain):
+    grounded_formulas = []
+    for fo in formula:
+        if isinstance(fo, Constant):
+            grounded_formulas.append(fo)
+        elif isinstance(fo, Variable):
+            if "dlr__" not in fo.name:
+                if fo.name not in assignment:
+                    raise PDDLValidationError(f"Variable {fo.name} not defined; cannot ground.")
+                grounded_formulas.append(assignment[fo.name])
+            else:
+                grounded_formulas.append(fo)
+        elif isinstance(fo, Predicate):
+            # no predicate should be negated yet, since everything is separated
+            if fo.negated:
+                raise ValueError("Parsing error. Predicates should not be negated yet, as modalities (including negations) have not yet been applied.")
+            terms = ground_formula(fo.terms, assignment, domain)
+            grounded_formulas.append(Predicate(fo.name, *terms, always_known=fo.always_known, negated=fo.negated))
+        elif isinstance(fo, ForallCondition):
+            variables = {v for v in fo.variables}
+            val_generator = create_valuations(domain.gathered_constants, variables)
+            for valuation in val_generator:
+                var_names = [v.name for v in variables]
+                for var_name, val in zip(var_names, valuation):
+                    assignment[var_name] = val
+                grounded_formulas.extend(ground_formula(fo.condition.operands if isinstance(fo.condition, And) else [fo.condition], assignment, domain))
+            assignment = {}
+        elif isinstance(fo, Forall):
+            var_names = [v.name for v in fo.variables]
+            val_generator = create_valuations(domain.gathered_constants, fo.variables)
+            for valuation in val_generator:
+                # need to add onto the existing assignment so we retain knowledge of outer variables
+                for var_name, val in zip(var_names, valuation):
+                    assignment[var_name] = val
+                grounded_formulas.extend(ground_formula(fo.effect.operands if isinstance(fo.effect, And) else [fo.effect], assignment, domain))
+            assignment = {}
+        elif isinstance(fo, And):
+            for o in fo.operands:
+                grounded_formulas.extend(ground_formula([o], assignment, domain))
+        elif isinstance(fo, Not):
+            if not isinstance(fo.argument, Predicate) and not isinstance(fo.argument, SeparatedRMLTerm):
+                raise PDDLValidationError(f"'Not' was applied to {type(fo.argument)}. 'Not' can only be applied to an SRT or Predicate.")
+            grounded_formulas.append(cleaned_not(list(ground_formula(fo.argument.operands if isinstance(fo.argument, And) else [fo.argument], assignment, domain))[0]))
+        elif isinstance(fo, When):
+            cond = ground_formula([fo.condition], assignment, domain)
+            # for formatting/consistency reasons, we want to force this into being an "And"
+            eff = ground_formula([fo.effect], assignment, domain)
+            for e in eff:
+                grounded_formulas.append(When(create_and(cond), create_and([e])))
+        elif isinstance(fo, SeparatedRMLTerm):
+            fo = SeparatedRMLTerm(list(ground_formula(fo.nestings, assignment, domain)), list(ground_formula([fo.term], assignment, domain))[0])
+            check_intention_error(fo, domain.action_param_dict.keys())
+            grounded_formulas.append(fo)
+        elif isinstance(fo, Nesting):
+            if fo.child:
+                raise ValueError("Nestings should not yet be nested (stored in a list, not nested with children).")
+            grounded_formulas.append(Nesting(fo.mod_type, Agent(ground_formula([fo.agent.term], assignment, domain)[0])))
+        elif isinstance(fo, NOT_MODL):
+            grounded_formulas.append(fo)
+        else:
+            raise NotImplementedError("Unknown formula type: " + str(type(fo)))
+    return grounded_formulas

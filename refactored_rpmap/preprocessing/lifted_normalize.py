@@ -7,8 +7,8 @@ from pddl.logic.base import And, Not, ForallCondition
 from pddl.logic.effects import Forall, When
 from pddl.logic.predicates import Predicate
 from pddl.logic.terms import Variable, Term
-from ...parsing.core.anc_eff import *
-from ...parsing.utils import cleaned_not, create_and
+from ..parsing.core.anc_eff import *
+from ..parsing.parsing_utils import cleaned_not, create_and
 from refactored_rpmap.preprocessing.preprocessing_utils import *
 
 

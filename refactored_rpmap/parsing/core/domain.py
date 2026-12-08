@@ -1,7 +1,7 @@
 import pddl.core
 from pddl.exceptions import PDDLValidationError
 import pddl.logic
-from ..utils import *
+from ..parsing_utils import *
 from pddl.action import Action
 from pddl.formatter import (
     print_constants,

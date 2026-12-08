@@ -2,7 +2,7 @@ import pddl as pddl
 import pddl.core
 from .domain import terminal_predicate, get_constants
 from .anc_eff import modl, atomic_formula_term, RML, SeparatedRMLTerm, RMLOrPredTerm
-from ..utils import *
+from ..parsing_utils import *
 from pddl.formatter import (
     print_constants,
     remove_empty_lines,

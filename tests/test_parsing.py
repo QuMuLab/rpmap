@@ -9,7 +9,7 @@ from pddl.action import Action
 from pddl.parser import GRAMMAR_FILE
 from refactored_rpmap.parsing.core.anc_eff import *
 from refactored_rpmap.parsing.parser_setup import read_pdkbddl_file
-from refactored_rpmap.parsing.utils import cleaned_not
+from refactored_rpmap.parsing.parsing_utils import cleaned_not
 from evaluate_grounded import parse
 from enum import Enum
 import pytest

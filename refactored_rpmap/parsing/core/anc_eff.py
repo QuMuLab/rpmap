@@ -8,7 +8,7 @@ from pddl.logic.terms import Variable, Constant, Term
 from pddl.parser.domain import DomainTransformer
 from pddl.parser.problem import ProblemTransformer
 import warnings
-from ..utils import return_option
+from ..parsing_utils import return_option
 
 # ----- CLASSES -----
 

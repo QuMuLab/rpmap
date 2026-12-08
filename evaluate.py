@@ -3,10 +3,10 @@ from refactored_rpmap.preprocessing.grounded import apply_anc_effs_grounded
 from refactored_rpmap.preprocessing.lifted import apply_anc_effs_lifted
 from refactored_rpmap.parsing.core.domain import construct_domain_grammar
 from refactored_rpmap.parsing.core.problem import construct_problem_grammar
-from refactored_rpmap.preprocessing.grounded.ground import ground
-from refactored_rpmap.preprocessing.lifted.normalize import apply_and_check_intention
+from refactored_rpmap.preprocessing.ground import ground
+from refactored_rpmap.preprocessing.lifted_normalize import apply_and_check_intention
 from refactored_rpmap.parsing.parser_setup import AncEffDomProbParser, read_pdkbddl_file
-from refactored_rpmap.parsing.utils import write
+from refactored_rpmap.parsing.parsing_utils import write
 from pddl.parser import GRAMMAR_FILE
 import argparse
 import csv
