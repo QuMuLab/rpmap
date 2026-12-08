@@ -13,13 +13,7 @@ NL_AND_TAB = "\n" + "\t"
 NL_AND_TABS = "\n" + "\t" * 2
 NL_AND_3_TABS = "\n" + "\t" * 3
 
-# ----- GROUNDING/ASSIGNMENTS
 
-def create_valuations(objects, variables: Sequence[Variable]):
-    assignment = {}
-    for var in variables:
-        assignment[var.name] = [o for o in objects if o.type_tags == var.type_tags]
-    return itertools.product(*assignment.values())
 
 # ----- PRINT AND FILE WRITE FUNCTIONS -----
 
@@ -83,12 +77,3 @@ def basic_tokens_transformer(self, args):
 
 def return_option(self, args):
     return args[0]
-
-# ----- OTHER -----
-def cleaned_not(arg):
-    return arg.argument if isinstance(arg, Not) else Not(arg)
-
-def create_and(operands):
-    and_ = And(*[])
-    and_._operands = operands
-    return and_

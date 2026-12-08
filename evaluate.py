@@ -1,6 +1,4 @@
-from refactored_rpmap.parsing.core.anc_eff import GenericMODLType, PossibleGenericMODLType, ActionMODLType, PossibleActionMODLType
-from refactored_rpmap.preprocessing.grounded import apply_anc_effs_grounded
-from refactored_rpmap.preprocessing.lifted import apply_anc_effs_lifted
+from refactored_rpmap.preprocessing.apply_anc_effs import ApplyAncEffsGrounded, ApplyAncEffsLifted
 from refactored_rpmap.parsing.core.domain import construct_domain_grammar
 from refactored_rpmap.parsing.core.problem import construct_problem_grammar
 from refactored_rpmap.preprocessing.ground import ground
@@ -8,11 +6,9 @@ from refactored_rpmap.preprocessing.lifted_normalize import apply_and_check_inte
 from refactored_rpmap.parsing.parser_setup import AncEffDomProbParser, read_pdkbddl_file
 from refactored_rpmap.parsing.parsing_utils import write
 from pddl.parser import GRAMMAR_FILE
-import argparse
 import csv
 import os
 import pddl
-import sys
 import time
 
 AGENT_REF_CAP = 10
@@ -54,12 +50,12 @@ def write_plan_output(dom):
 
 def create_updated_grammar_file(grounded):
     # read the original grammar file
-    original_path = os.path.join("refactored_rpmap", "parsing_and_grounding", "grammar.lark")
+    original_path = os.path.join("refactored_rpmap", "parsing", "grammar.lark")
     with open(original_path, "r") as f:
         original_grammar = f.read()
 
     # read the ancillary effects grammar file and add to the main grammar file
-    lark_path = os.path.join("refactored_rpmap", "parsing_and_grounding", "ancillary_effects.lark")
+    lark_path = os.path.join("refactored_rpmap", "parsing", "ancillary_effects.lark")
     with open(lark_path, "r") as f:
         anceff_grammar = f.read()
 
@@ -110,10 +106,10 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
     
     if grounded:
         anc_effs, domain, problem = ground(anc_effs, domain, problem)
-        domain, problem, anc_effs_count = apply_anc_effs_grounded.ApplyAncEffs(anc_effs, domain, problem).apply_anc_effs()
+        domain, problem, anc_effs_count = ApplyAncEffsGrounded(anc_effs, domain, problem).apply_anc_effs()
     else:
         anc_effs, domain = apply_and_check_intention(anc_effs, domain, problem)
-        domain, problem, anc_effs_count = apply_anc_effs_lifted.ApplyAncEffs(anc_effs, domain, problem, agent_ref_cap).apply_anc_effs()
+        domain, problem, anc_effs_count = ApplyAncEffsLifted(anc_effs, domain, problem, agent_ref_cap).apply_anc_effs()
     pddl.core.Domain.post_processing_print = True
     pddl.core.Domain.grounded = grounded
     pddl.core.Action.post_processing_print = True
@@ -129,23 +125,23 @@ def evaluate(dom, prob, grounded, agent_ref_cap):
     eval_single(dom, prob, get_num_agents(prob), AncEffDomProbParser(create_updated_grammar_file(grounded)), grounded, agent_ref_cap)
 
 if __name__ == "__main__":
-    # evaluate("president", 3, False, None)
+    evaluate(dom="proselytize", prob=3, grounded=False, agent_ref_cap=3)
 
-    p = argparse.ArgumentParser()
-    p.add_argument("domain")
-    p.add_argument("i", type=int)
-    p.add_argument("mode", choices=["solve", "write-plan"])
-    group = p.add_mutually_exclusive_group()
-    group.add_argument("--disable-cap", action="store_true")
-    group.add_argument("--ground", action="store_true")
-    group.add_argument("--set-cap", type=int, metavar="N")
-    args = p.parse_args()
+    # p = argparse.ArgumentParser()
+    # p.add_argument("domain")
+    # p.add_argument("i", type=int)
+    # p.add_argument("mode", choices=["solve", "write-plan"])
+    # group = p.add_mutually_exclusive_group()
+    # group.add_argument("--disable-cap", action="store_true")
+    # group.add_argument("--ground", action="store_true")
+    # group.add_argument("--set-cap", type=int, metavar="N")
+    # args = p.parse_args()
 
-    if args.mode == "solve":
-        if args.disable_cap:
-            args.set_cap = sys.maxsize
-        if not args.set_cap:
-            args.set_cap = AGENT_REF_CAP
-        evaluate(args.domain, args.i, args.ground, args.set_cap)
-    else:
-        write_plan_output(args.domain)
+    # if args.mode == "solve":
+    #     if args.disable_cap:
+    #         args.set_cap = sys.maxsize
+    #     if not args.set_cap:
+    #         args.set_cap = AGENT_REF_CAP
+    #     evaluate(args.domain, args.i, args.ground, args.set_cap)
+    # else:
+    #     write_plan_output(args.domain)

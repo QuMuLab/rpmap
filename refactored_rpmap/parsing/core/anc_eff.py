@@ -3,7 +3,8 @@ from enum import Enum
 from lark.visitors import Transformer, Token
 from pddl.core import Predicate
 from pddl.exceptions import PDDLValidationError
-from pddl.logic.base import Not
+from pddl.logic.base import Not, And, ForallCondition
+from pddl.logic.effects import When, Forall
 from pddl.logic.terms import Variable, Constant, Term
 from pddl.parser.domain import DomainTransformer
 from pddl.parser.problem import ProblemTransformer
@@ -15,22 +16,22 @@ from ..parsing_utils import return_option
 class GenericMODLType(Enum):
     BEL = 1
     DES = 2
-    DSD = 3
-    LOV = 4
+    # DSD = 3
+    # LOV = 4
 
 class PossibleGenericMODLType(Enum):
     PBEL = 1
     PDES = 2
-    PDSD = 3
-    PLOV = 4
+    # PDSD = 3
+    # PLOV = 4
 
 class ActionMODLType(Enum):
-    # pass
-    ITN = 1
+    pass
+    # ITN = 1
 
 class PossibleActionMODLType(Enum):
-    # pass
-    PITN = 1
+    pass
+    # PITN = 1
 
 class AncEffType(Enum):
     ADD = 1
@@ -40,6 +41,8 @@ class Agent:
     def __init__(self, term: Term):
         if (isinstance(term, Constant) and term.type_tag != "agent") or (isinstance(term, Variable) and term.type_tags != frozenset(["agent"])):
             raise ValueError("The agent term must have `agent` as a type tag.")
+        if not isinstance(term, Constant) and not isinstance(term, Variable):
+            raise ValueError("The agent term must be a Constant or Variable.")
         self._term = term
 
     @property
@@ -456,7 +459,7 @@ class AncEff:
             raise PDDLValidationError(f"The antecedent and consequent of the {self.name} ancillary effect feature different" + "{nesting} term types.")
         self._antecedent = antecedent
         self._consequent = consequent
-        self._antecedent_vars = AncEff._get_vars_helper(self.antecedent.rml)
+        self._antecedent_vars = get_vars_only(self.antecedent.rml)
 
     @property
     def name(self) -> str:
@@ -477,45 +480,6 @@ class AncEff:
     @property
     def antecedent_vars(self) -> set[Variable]:
         return self._antecedent_vars
-
-    @staticmethod
-    def _get_vars_helper(rml: SeparatedRMLTerm):
-        variables = set()
-        # if isinstance(rml, NOT_MODL) or isinstance(rml, Variable):
-        #     return variables
-        if isinstance(rml, MODLTermWNesting):
-            variables.add(rml.modl.agent.term)
-        elif isinstance(rml, Nesting):
-            variables.add(rml.agent.term)
-        # elif isinstance(rml, ListCompVar):
-        #     for n in rml.term.nestings:
-        #         variables.update(AncEff._get_vars_helper(n))
-        # elif isinstance(rml, ListCompAgents) or isinstance(rml, ListCompVarAgents):
-        #     for n in rml.term.nestings:
-        #         variables.update(AncEff._get_vars_helper(n))
-        elif isinstance(rml, SeparatedRMLTerm):
-            for n in rml.nestings:
-                variables.update(AncEff._get_vars_helper(n))
-            if isinstance(rml.term, Predicate):
-                variables.update(rml.term.terms)
-        # elif isinstance(rml, Not):
-        #     variables.update(AncEff._get_vars_helper(rml.argument))
-        else:
-            raise ValueError(f"Unexpected type {type(rml)}.")
-        return variables
-
-    # def _get_vars(self):
-    #     ant_vars = AncEff._get_vars_helper(self.antecedent.rml)
-    #     cons_vars = set()
-    #     if self.consequent.poscond:
-    #         for r in self.consequent.poscond:
-    #             cons_vars.update(AncEff._get_vars_helper(r))
-    #     if self.consequent.negcond:
-    #         for r in self.consequent.negcond:
-    #             cons_vars.update(AncEff._get_vars_helper(r))
-    #     for r in self.consequent.rml:
-    #         cons_vars.update(AncEff._get_vars_helper(r))
-    #     return ant_vars | cons_vars
                 
     def __eq__(self, other):
         return (isinstance(other, AncEff) and 
@@ -527,6 +491,56 @@ class AncEff:
     
     def __hash__(self):
         return hash((self.name, self.parameters, self.antecedent, self.consequent))
+
+# ----- VARIABLE/NAME GRABBING FUNCTIONS -----
+def get_vars_names(term: SeparatedRMLTerm | Not | And | When):
+    variables = set()
+    names = set()
+    if isinstance(term, Variable):
+        variables.add(term)
+    elif isinstance(term, Predicate):
+        for t in term.terms:
+            if isinstance(t, Variable):
+                variables.add(t)
+        names.add(term.name)
+    elif isinstance(term, SeparatedRMLTerm):
+        for n in term.nestings:
+            if isinstance(n, Nesting) and isinstance(n.agent.term, Variable):
+                variables.add(n.agent.term)
+            elif isinstance(n, MODLTermWNesting):
+                variables.add(n.modl.agent.term)
+        pred_vars, pred_name = get_vars_names(term.term)
+        variables.update(pred_vars)
+        names.update(pred_name)
+    elif isinstance(term, Not):
+        return get_vars_names(term.argument)
+    elif isinstance(term, And):
+        for o in term.operands:
+            o_vars, o_names = get_vars_names(o)
+            variables.update(o_vars)
+            names.update(o_names)
+    elif isinstance(term, When):
+        cond_vars, cond_names = get_vars_names(term.condition)
+        effect_vars, effect_names = get_vars_names(term.effect)
+        variables = cond_vars | effect_vars
+        names = cond_names | effect_names
+    elif isinstance(term, Forall):
+        effect_vars, effect_names = get_vars_names(term.effect)
+        variables = effect_vars | term.variables
+        names = effect_names
+    elif isinstance(term, ForallCondition):
+        cond_vars, cond_names = get_vars_names(term.condition)
+        variables.update(cond_vars)
+        names.update(cond_names)
+        variables.update(term.variables)
+    elif isinstance(term, RMLOrPredTerm):
+        pass
+    else:
+        raise ValueError(f"Unknown term type {type(term)}.")
+    return variables, names
+
+def get_vars_only(term: SeparatedRMLTerm | Not | And | When):
+    return get_vars_names(term)[0]
 
 # ----- TRANSFORMER FUNCTIONS -----
 
@@ -620,7 +634,7 @@ def modl(self, args):
     for modl_type in possible_classes:
         if term_name in [m.name for m in modl_type]:
             if isinstance(args[4], Constant):
-                if args[4].name not in self._domain_transformer.agents:
+                if args[4].name not in self.agents if isinstance(self, DomainTransformer) else self._domain_transformer.agents:
                     raise PDDLValidationError(f"Unknown agent {args[4].name} referenced.")
                 args[4] = Constant(args[4].name, "agent")
             else:

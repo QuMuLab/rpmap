@@ -2,6 +2,7 @@ import pddl.core
 from pddl.exceptions import PDDLValidationError
 import pddl.logic
 from ..parsing_utils import *
+from ...utils import cleaned_not
 from pddl.action import Action
 from pddl.formatter import (
     print_constants,
@@ -9,7 +10,6 @@ from pddl.formatter import (
     print_types_or_functions_with_parents,
     remove_empty_lines,
     sort_and_print_collection,
-    print_predicates_with_types
 )
 from pddl.helpers.base import _typed_parameters
 from pddl.logic.predicates import Predicate
@@ -17,7 +17,7 @@ from pddl.logic.terms import Variable, Constant
 from pddl.parser import domain, GRAMMAR_FILE
 from pddl._validation import Types, TypeChecker
 from textwrap import indent
-from .anc_eff import atomic_formula_term, get_constants, modl, RML, SeparatedRMLTerm, NOT_MODL
+from .anc_eff import atomic_formula_term, get_constants, get_vars_only, modl, RML, SeparatedRMLTerm, NOT_MODL, get_vars_names
 import warnings
 
 # ----- TRANSFORMER FUNCTIONS -----
@@ -50,14 +50,9 @@ def agents_transformer(self, args):
     self.agents = {a: Constant(a, "agent") for a in set(args[1:-1])}
     return {"agents": self.agents}
 
-def check_pred_name(pred_name):
-    if pred_name in ["rml", "r", "ag"] or "dlr__" in pred_name or "_anc_eff" in pred_name:
-        raise PDDLValidationError(f"Cannot use the predicate name '{pred_name}'; it is reserved for ancillary effects.")
-
 def atomic_formula_skeleton(self, args):   
     """Adapted from the pddl.parser.domain.DomainTransformer.atomic_formula_skeleton method."""
     pred_name = args[2] # get name of the predicate
-    check_pred_name(pred_name)
     # have an "always known"
     ak = True if args[0] is not None else False
     # remove "always known" so variables are in the correct position
@@ -66,10 +61,16 @@ def atomic_formula_skeleton(self, args):
     p = Predicate(pred_name, *variables, always_known=ak)
     return p
 
+def dc_derived_atomic_formula_term(self, args):
+    """Need to confirm that there is a dlr__ variable somewhere in here."""
+    variables = get_vars_only(args[-1])
+    if not any("dlr__" in v.name for v in variables):
+        raise PDDLValidationError(f"Derived atomic formula term {args[-1]} must contain a dlr__ variable.")
+    return self.atomic_formula_term(args)
+
 def terminal_predicate(self, args):
     domain_preds = self._predicates_by_name if hasattr(self, "_predicates_by_name") else self._domain_transformer._predicates_by_name
     pred_name = args[2].value
-    check_pred_name(pred_name)
     terms = args[3:-1]
     if pred_name not in domain_preds:
         ak = False
@@ -237,8 +238,40 @@ def new_action_init(self, *args, **kwargs):
 def derive_condition(self) -> SeparatedRMLTerm:
     return self._derive_condition
 
+def check_name(name):
+    if name in ["rml", "r", "ag"] or "dlr__" in name or "_anc_eff" in name:
+        raise PDDLValidationError(f"Cannot use the name '{name}'; it is reserved for ancillary effects, lifted comprehension, or created lifted variables.")
+
+def check_vars_names(variables: Sequence[Variable], names: Sequence[str]):
+    """Check that the variable names and predicate names are not reserved."""
+    for v in variables:
+        check_name(v.name)
+    for n in names:
+        check_name(n)
+
 def new_domain_init(self, *args, **kwargs):
     """New init function for the pddl.core.Domain that takes into account agents."""
+    
+    # now that we have the entire domain, we can check for illegal names.
+    # first check the agent names
+    for a in kwargs["agents"]:
+        check_name(a)
+    # then we check the predicates
+    for p in kwargs["predicates"]:
+        check_vars_names(*get_vars_names(p))
+    # then we iterate through the actions
+    for a in kwargs["actions"]:
+        # check the action name and parameters
+        check_name(a.name)
+        if isinstance(a.derive_condition, SeparatedRMLTerm): 
+            variables, names = get_vars_names(a.derive_condition)
+            # dlr would have already been added, and is allowed here.
+            variables = {v for v in variables if "dlr__" not in v.name} 
+            check_vars_names(variables, names)
+        for p in a.parameters:
+            check_name(p.name)
+        check_vars_names(*get_vars_names(a.precondition))
+        check_vars_names(*get_vars_names(a.effect))
     self.agents = kwargs["agents"]
     kwargs["types"]["agent"] = None
     kwargs.pop("agents")
@@ -368,7 +401,8 @@ def construct_domain_grammar(grounded):
 
     inject_domain_grammar("derived_terminal_predicate", "LPAR [EXC] predicate derived_term* RPAR", terminal_predicate)
     inject_domain_grammar("derived_atomic_formula_term", "derived_modl* derived_terminal_predicate", atomic_formula_term)
-    inject_domain_grammar("derived_conditions", "ALWAYS | NEVER | derived_atomic_formula_term", return_option)
+    inject_domain_grammar("dc_derived_atomic_formula_term", "derived_atomic_formula_term", dc_derived_atomic_formula_term)
+    inject_domain_grammar("derived_conditions", "ALWAYS | NEVER | dc_derived_atomic_formula_term", return_option)
     inject_domain_grammar("DERIVE_CONDITION", "\":derive-condition\"", basic_tokens_transformer)
     replace_in_grammar(
         "action_def:        LPAR ACTION NAME PARAMETERS action_parameters action_body_def RPAR",
