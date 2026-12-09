@@ -1,6 +1,7 @@
 
 (define (domain proselytize)
-
+    (:modalities BEL DES)
+    (:action_modalities )
 	(:agents alice bob cindy)
     (:requirements :typing)
     (:types loc agent)

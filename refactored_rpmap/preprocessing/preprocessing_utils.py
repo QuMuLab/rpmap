@@ -201,8 +201,13 @@ def check_name_legal(name: str):
     if name in ["rml", "r", "ag"] or "dlr__" in name or "_anc_eff" in name:
         raise PDDLValidationError(f"Cannot use the name '{name}'; it is reserved for ancillary effects, lifted comprehension, or created lifted variables.")
 
-def check_vars_names(variables: Sequence[Variable], names: Sequence[str], domain_pred_names: Sequence[str], domain_action_names: Sequence[str]):
-    """Check that the variable names and predicate names are not reserved."""
+def check_vars_names(variables: Sequence[Variable], names: Sequence[str], domain_pred_names: Sequence[str], domain_action_names: Sequence[str], parameters: Sequence[Variable] = None):
+    """Check that the variable names and predicate names are not reserved.
+    
+    Note that the original pddl library doesn't check if variables are present in parameters, so we choose to ignore that for now.
+    ("Forall" parameters would need to be considered). However, if in grounding mode, a PDDLValidationError will be thrown if there
+    exists a variable outside of the parameters...
+    """
     for v in variables:
         check_name_legal(v.name)
     for n in names:
@@ -221,15 +226,15 @@ def check_domain(domain: Domain, predicate_names: Sequence[str], action_names: S
     for a in domain.actions:
         # check the action name and parameters
         check_name_legal(a.name)
+        for p in a.parameters:
+            check_name_legal(p.name)
         if isinstance(a.derive_condition, SeparatedRMLTerm): 
             variables, names = get_vars_names(a.derive_condition)
             # dlr would have already been added, and is allowed here.
             variables = {v for v in variables if "dlr__" not in v.name} 
-            check_vars_names(variables, names, predicate_names, action_names)
-        for p in a.parameters:
-            check_name_legal(p.name)
-        check_vars_names(*get_vars_names(a.precondition), predicate_names, action_names)
-        check_vars_names(*get_vars_names(a.effect), predicate_names, action_names)
+            check_vars_names(variables, names, predicate_names, action_names, a.parameters)
+        check_vars_names(*get_vars_names(a.effect), predicate_names, action_names, a.parameters)
+        check_vars_names(*get_vars_names(a.effect), predicate_names, action_names, a.parameters)
 
 def check_problem(problem: Problem, predicate_names: Sequence[str], action_names: Sequence[str]):
     # check the problem name

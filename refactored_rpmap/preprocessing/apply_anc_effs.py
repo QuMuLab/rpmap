@@ -669,7 +669,7 @@ class ApplyAncEffsLifted(ApplyAncEffs):
 
         # apply closure to everything in the initial state
         self.problem._init = list(self.problem.init)
-        closure_anc_effs = ["kd45closure__belief", "kd45closure__desire"]#, "kd45closure__intention", "kd45closure__disdain"]#, "kd45closure__love"]
+        closure_anc_effs = [a for a in self.anc_effs if "kd45closure" in a]
         init_closure = []
         for init_rml in self.problem.init:
             init_closure.extend(self._apply_anc_effs_to_action(init_rml, anc_effs=closure_anc_effs))
@@ -844,7 +844,7 @@ class ApplyAncEffsGrounded(ApplyAncEffs):
 
         # apply closure to everything in the initial state
         self.problem._init = list(self.problem.init)
-        closure_anc_effs = ["kd45closure__belief", "kd45closure__desire"]#, "kd45closure__intention"]#, "kd45closure__disdain", "kd45closure__love"]
+        closure_anc_effs = [a for a in self.anc_effs if "kd45closure" in a]
         init_closure = []
         for init_rml in self.problem.init:
             init_closure.extend(self._apply_anc_effs_to_action(init_rml, None, closure_anc_effs))

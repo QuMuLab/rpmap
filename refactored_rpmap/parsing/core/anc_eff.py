@@ -14,24 +14,16 @@ from ..parsing_utils import return_option
 # ----- CLASSES -----
 
 class GenericMODLType(Enum):
-    BEL = 1
-    DES = 2
-    # DSD = 3
-    # LOV = 4
+    pass
 
 class PossibleGenericMODLType(Enum):
-    PBEL = 1
-    PDES = 2
-    # PDSD = 3
-    # PLOV = 4
+    pass
 
 class ActionMODLType(Enum):
     pass
-    # ITN = 1
 
 class PossibleActionMODLType(Enum):
     pass
-    # PITN = 1
 
 class AncEffType(Enum):
     ADD = 1

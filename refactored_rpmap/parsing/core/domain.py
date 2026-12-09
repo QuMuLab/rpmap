@@ -19,6 +19,8 @@ from pddl._validation import Types, TypeChecker
 from textwrap import indent
 from .anc_eff import atomic_formula_term, get_constants, get_vars_only, modl, RML, SeparatedRMLTerm, NOT_MODL, get_vars_names
 import warnings
+from . import anc_eff as anc_eff_module
+from enum import Enum
 
 # ----- TRANSFORMER FUNCTIONS -----
 
@@ -90,6 +92,18 @@ def dollar_term_transformer(self, args):
 
 def return_token_val(self, args):
     return args.value
+
+def act_modalities(self, args):
+    self.act_modalities = {a.upper() for a in args[1:-1]}
+    anc_eff_module.ActionMODLType = Enum("ActionMODLType", self.act_modalities)
+    anc_eff_module.PossibleActionMODLType = Enum("PossibleActionMODLType", [f"P{m}" for m in self.act_modalities])
+    return {"act_modalities": self.act_modalities}
+
+def modalities(self, args):
+    self.modalities = [a.upper() for a in args[1:-1]]
+    anc_eff_module.GenericMODLType = Enum("GenericMODLType", self.modalities)
+    anc_eff_module.PossibleGenericMODLType = Enum("PossibleGenericMODLType", [f"P{m}" for m in self.modalities])
+    return {"modalities": self.modalities}
 
 # ----- STRING AND PRINT FUNCTIONS -----
 
@@ -243,6 +257,10 @@ def new_domain_init(self, *args, **kwargs):
     self.agents = kwargs["agents"]
     kwargs["types"]["agent"] = None
     kwargs.pop("agents")
+    if "modalities" in kwargs:
+        kwargs.pop("modalities")
+    if "act_modalities" in kwargs:
+        kwargs.pop("act_modalities")
     self.orig_init(*args, **kwargs)
 
 @TypeChecker.check_type.register
@@ -351,8 +369,10 @@ def construct_domain_grammar(grounded):
     inject_domain_grammar("agent", "/[a-zA-Z_][a-zA-Z0-9_]*/", agent_transformer)
     replace_in_grammar(
         "LPAR DEFINE domain_def [requirements] [types] [constants] [predicates] [functions] structure_def* RPAR",
-        "LPAR DEFINE domain_def agents [requirements] [types] [constants] [predicates] [functions] structure_def* RPAR"
-    )   
+        "LPAR DEFINE domain_def modalities act_modalities agents [requirements] [types] [constants] [predicates] [functions] structure_def* RPAR"
+    )
+    inject_domain_grammar("act_modalities", "LPAR \":action_modalities\" NAME* RPAR", act_modalities)
+    inject_domain_grammar("modalities", "LPAR \":modalities\" NAME* RPAR", modalities)
     inject_domain_grammar("AK", "\"{AK}\"", basic_token_transformer)
     replace_in_grammar(
         "atomic_formula_skeleton:   LPAR NAME typed_list_variable RPAR",
