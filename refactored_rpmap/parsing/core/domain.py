@@ -73,8 +73,8 @@ def terminal_predicate(self, args):
     pred_name = args[2].value
     terms = args[3:-1]
     if pred_name not in domain_preds:
+        # this can happen with action predicates, as these are not explicitly defined in the domain
         ak = False
-        # raise PDDLValidationError(f"Predicate {pred_name} not defined in the domain!")
     else:
         for i in range(len(terms)):
             terms[i]._type_tags = domain_preds[pred_name].terms[i].type_tags
@@ -238,40 +238,8 @@ def new_action_init(self, *args, **kwargs):
 def derive_condition(self) -> SeparatedRMLTerm:
     return self._derive_condition
 
-def check_name(name):
-    if name in ["rml", "r", "ag"] or "dlr__" in name or "_anc_eff" in name:
-        raise PDDLValidationError(f"Cannot use the name '{name}'; it is reserved for ancillary effects, lifted comprehension, or created lifted variables.")
-
-def check_vars_names(variables: Sequence[Variable], names: Sequence[str]):
-    """Check that the variable names and predicate names are not reserved."""
-    for v in variables:
-        check_name(v.name)
-    for n in names:
-        check_name(n)
-
 def new_domain_init(self, *args, **kwargs):
-    """New init function for the pddl.core.Domain that takes into account agents."""
-    
-    # now that we have the entire domain, we can check for illegal names.
-    # first check the agent names
-    for a in kwargs["agents"]:
-        check_name(a)
-    # then we check the predicates
-    for p in kwargs["predicates"]:
-        check_vars_names(*get_vars_names(p))
-    # then we iterate through the actions
-    for a in kwargs["actions"]:
-        # check the action name and parameters
-        check_name(a.name)
-        if isinstance(a.derive_condition, SeparatedRMLTerm): 
-            variables, names = get_vars_names(a.derive_condition)
-            # dlr would have already been added, and is allowed here.
-            variables = {v for v in variables if "dlr__" not in v.name} 
-            check_vars_names(variables, names)
-        for p in a.parameters:
-            check_name(p.name)
-        check_vars_names(*get_vars_names(a.precondition))
-        check_vars_names(*get_vars_names(a.effect))
+    """New init function for the pddl.core.Domain that takes agents into account."""
     self.agents = kwargs["agents"]
     kwargs["types"]["agent"] = None
     kwargs.pop("agents")

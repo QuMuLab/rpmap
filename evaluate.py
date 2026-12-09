@@ -3,6 +3,7 @@ from refactored_rpmap.parsing.core.domain import construct_domain_grammar
 from refactored_rpmap.parsing.core.problem import construct_problem_grammar
 from refactored_rpmap.preprocessing.ground import ground
 from refactored_rpmap.preprocessing.lifted_normalize import apply_and_check_intention
+from refactored_rpmap.preprocessing.preprocessing_utils import check_domain, check_problem, check_anc_effs
 from refactored_rpmap.parsing.parser_setup import AncEffDomProbParser, read_pdkbddl_file
 from refactored_rpmap.parsing.parsing_utils import write
 from pddl.parser import GRAMMAR_FILE
@@ -102,8 +103,12 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
     grounded_dom_path = os.path.join(base_path, "pdkb-domain.pddl")
     grounded_prob_path = os.path.join(base_path, "pdkb-problem.pddl")
     anc_effs, domain, problem = [anc_eff for anc_eff_set in parse_result[1] for anc_eff in anc_eff_set], parse_result[0], parse_result[2]
+    predicate_names = {p.name for p in domain.predicates}
+    action_names = {a.name for a in domain.actions}
+    check_domain(domain, predicate_names, action_names)
+    check_problem(problem, predicate_names, action_names)
+    check_anc_effs(anc_effs, predicate_names, action_names)
     print("Applying conditional effects...")
-    
     if grounded:
         anc_effs, domain, problem = ground(anc_effs, domain, problem)
         domain, problem, anc_effs_count = ApplyAncEffsGrounded(anc_effs, domain, problem).apply_anc_effs()

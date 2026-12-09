@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from pddl.core import Domain, Problem
 from pddl.logic.base import And, Not, ForallCondition
 from pddl.logic.effects import Forall, When
 from ..parsing.core.anc_eff import *
@@ -190,3 +191,72 @@ def ground_formula(formula: Sequence, assignment, domain):
         else:
             raise NotImplementedError("Unknown formula type: " + str(type(fo)))
     return grounded_formulas
+
+# ----- NAME CHECKING -----
+def check_name_in_domain(name: str, domain_pred_names: Sequence[str], domain_action_names: Sequence[str]):
+    if name not in domain_pred_names | domain_action_names:
+        raise PDDLValidationError(f"Name '{name}' not defined in the domain!")
+
+def check_name_legal(name: str):
+    if name in ["rml", "r", "ag"] or "dlr__" in name or "_anc_eff" in name:
+        raise PDDLValidationError(f"Cannot use the name '{name}'; it is reserved for ancillary effects, lifted comprehension, or created lifted variables.")
+
+def check_vars_names(variables: Sequence[Variable], names: Sequence[str], domain_pred_names: Sequence[str], domain_action_names: Sequence[str]):
+    """Check that the variable names and predicate names are not reserved."""
+    for v in variables:
+        check_name_legal(v.name)
+    for n in names:
+        check_name_legal(n)
+        check_name_in_domain(n, domain_pred_names, domain_action_names)
+
+def check_domain(domain: Domain, predicate_names: Sequence[str], action_names: Sequence[str]):
+    # now that we have the entire domain, we can check for illegal names.
+    # first check the agent names
+    for a in domain.agents:
+        check_name_legal(a)
+    # then we check the predicates
+    for p in domain.predicates:
+        check_vars_names(*get_vars_names(p), predicate_names, action_names)
+    # then we iterate through the actions
+    for a in domain.actions:
+        # check the action name and parameters
+        check_name_legal(a.name)
+        if isinstance(a.derive_condition, SeparatedRMLTerm): 
+            variables, names = get_vars_names(a.derive_condition)
+            # dlr would have already been added, and is allowed here.
+            variables = {v for v in variables if "dlr__" not in v.name} 
+            check_vars_names(variables, names, predicate_names, action_names)
+        for p in a.parameters:
+            check_name_legal(p.name)
+        check_vars_names(*get_vars_names(a.precondition), predicate_names, action_names)
+        check_vars_names(*get_vars_names(a.effect), predicate_names, action_names)
+
+def check_problem(problem: Problem, predicate_names: Sequence[str], action_names: Sequence[str]):
+    # check the problem name
+    check_name_legal(problem.name)
+    # check the init and goal formulas
+    for f in problem.init:
+        check_vars_names(*get_vars_names(f), predicate_names, action_names)
+    for f in problem.goal:
+        check_vars_names(*get_vars_names(f), predicate_names, action_names)
+
+def check_anc_effs(anc_effs: Sequence[AncEff], predicate_names: Sequence[str], action_names: Sequence[str]):
+    for anc_eff in anc_effs:
+        check_name_legal(anc_eff.name)
+        if anc_eff.parameters:
+            for f in anc_eff.parameters:
+                check_vars_names(*get_vars_names(f), predicate_names, action_names)
+        awareness = anc_eff.antecedent.awareness
+        all_terms = [anc_eff.antecedent.rml]
+        check_vars_names(*get_vars_names(anc_eff.antecedent.rml), predicate_names, action_names)
+        if anc_eff.consequent.poscond:
+            all_terms.extend(anc_eff.consequent.poscond)
+        if anc_eff.consequent.negcond:
+            all_terms.extend(anc_eff.consequent.negcond)
+        all_terms.extend(anc_eff.consequent.rml)
+        for f in all_terms:
+            f_vars, f_names = get_vars_names(f)
+            if awareness:
+                # dlr variables would be allowed if awareness is being utilized
+                f_vars = [v for v in f_vars if "dlr__" not in v.name]
+            check_vars_names(f_vars, f_names, predicate_names, action_names)

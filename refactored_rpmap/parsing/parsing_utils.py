@@ -1,18 +1,10 @@
-import itertools
-from typing import Sequence
 from lark.lexer import Token
-from pddl.logic.base import Not, And
-from pddl.logic.effects import When
-from pddl.logic.terms import Variable
-from pddl.logic.predicates import Predicate
 from pddl.parser import GRAMMAR_FILE
-
 
 NL = "\n"
 NL_AND_TAB = "\n" + "\t"
 NL_AND_TABS = "\n" + "\t" * 2
 NL_AND_3_TABS = "\n" + "\t" * 3
-
 
 
 # ----- PRINT AND FILE WRITE FUNCTIONS -----

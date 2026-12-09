@@ -11,6 +11,7 @@ from pddl.formatter import (
 from pddl.logic.predicates import Predicate
 from pddl.logic.base import Formula, Atomic, Not, And
 from pddl.logic.effects import Forall
+from pddl.logic.terms import Variable
 from pddl.parser import problem, GRAMMAR_FILE
 from textwrap import indent
 

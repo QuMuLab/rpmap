@@ -493,7 +493,7 @@ class AncEff:
         return hash((self.name, self.parameters, self.antecedent, self.consequent))
 
 # ----- VARIABLE/NAME GRABBING FUNCTIONS -----
-def get_vars_names(term: SeparatedRMLTerm | Not | And | When):
+def get_vars_names(term: Variable | Predicate | SeparatedRMLTerm | Not | And | When | Forall | ForallCondition | RMLOrPredTerm | ListCompVar | ListCompAgents | ListCompVarAgents):
     variables = set()
     names = set()
     if isinstance(term, Variable):
@@ -535,6 +535,15 @@ def get_vars_names(term: SeparatedRMLTerm | Not | And | When):
         variables.update(term.variables)
     elif isinstance(term, RMLOrPredTerm):
         pass
+    elif isinstance(term, ListCompVar):
+        term_vars, term_names = get_vars_names(term.term)
+        variables.update(term_vars)
+        names.update(term_names)
+    elif isinstance(term, ListCompAgents) or isinstance(term, ListCompVarAgents):
+        term_vars, term_names = get_vars_names(term.term)
+        # take out the "ag" variables as those are legal here.
+        variables.update([v for v in term_vars if v != Variable("ag", ["agent"])])
+        names.update(term_names)
     else:
         raise ValueError(f"Unknown term type {type(term)}.")
     return variables, names
