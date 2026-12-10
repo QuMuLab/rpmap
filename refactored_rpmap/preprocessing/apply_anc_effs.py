@@ -544,7 +544,7 @@ class ApplyAncEffsLifted(ApplyAncEffs):
         action_names = set(a.name for a in self.domain.actions)
         for p in preds_only:
             if p.name in action_names:
-                for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
+                for action_modl in {*ActionMODLType(), *PossibleActionMODLType()}:
                     for negation_status in (True, False):
                             ApplyAncEffsLifted._check_term_overlap(ITN_AGENT_VAR, p.terms)
                             variant_nestings = [NOT_MODL()] if negation_status else list()
@@ -569,7 +569,7 @@ class ApplyAncEffsLifted(ApplyAncEffs):
                                 variants.add(srt_variant)
                             # add action modality variants if the predicate name matches an action name and the last nesting is not an action modality
                             if depth + 1 <= self.problem.depth and p.name in action_names and not isinstance(variant_nestings[-1], ActionMODLType) and not isinstance(variant_nestings[-1], PossibleActionMODLType):
-                                for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
+                                for action_modl in {*ActionMODLType(), *PossibleActionMODLType()}:
                                         am_variant_nestings = [v for v in variant_nestings]
                                         ApplyAncEffsLifted._check_term_overlap(ITN_AGENT_VAR, p.terms)
                                         am_variant_nestings.append(Nesting(action_modl, Agent(ITN_AGENT_VAR)))
@@ -759,7 +759,7 @@ class ApplyAncEffsGrounded(ApplyAncEffs):
         action_names = set(a.name for a in self.domain.actions)
         for p in preds_only:
             if str(p)[1:-1] in action_names:
-                for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
+                for action_modl in {*ActionMODLType(), *PossibleActionMODLType()}:
                     for negation_status in (True, False):
                         for agent in self.agents.values():
                             variant_nestings = [NOT_MODL()] if negation_status else list()
@@ -778,7 +778,7 @@ class ApplyAncEffsGrounded(ApplyAncEffs):
                                 if p.name not in action_names:
                                     variants[ApplyAncEffs._sorted_str(ApplyAncEffs._term_to_rml(srt_variant))] = srt_variant
                                 if depth + 1 <= self.problem.depth and str(p)[1:-1] in action_names and not isinstance(variant_nestings[-1], ActionMODLType) and not isinstance(variant_nestings[-1], PossibleActionMODLType):
-                                    for action_modl in {*ActionMODLType, *PossibleActionMODLType}:
+                                    for action_modl in {*ActionMODLType(), *PossibleActionMODLType()}:
                                         for agent in self.agents.values():
                                             am_variant_nestings = [v for v in variant_nestings]
                                             am_variant_nestings.append(Nesting(action_modl, Agent(agent)))

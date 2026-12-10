@@ -1,4 +1,6 @@
 (define (domain grapevine)
+    (:modalities BEL DES)
+    (:action_modalities ITN)
 	(:agents alice bob cindy)
     (:requirements :typing :disjunctive-preconditions :existential-preconditions :universal-preconditions)
     (:types loc)

@@ -93,7 +93,7 @@ def return_token_val(self, args):
     return args.value
 
 def act_modalities(self, args):
-    self.act_modalities = {a.upper() for a in args[1:-1]}
+    self.act_modalities = [a.upper() for a in args[1:-1]]
     set_act_modalities(self.act_modalities)
     return {"act_modalities": self.act_modalities}
 

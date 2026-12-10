@@ -16,12 +16,16 @@ from ..parsing_utils import return_option
 _enums = {}
 
 def set_modalities(modalities):
-    _enums["GenericMODLType"] = Enum("GenericMODLType", modalities)
-    _enums["PossibleGenericMODLType"] = Enum("PossibleGenericMODLType", [f"P{m}" for m in modalities])
+    if "GenericMODLType" not in _enums:
+        _enums["GenericMODLType"] = Enum("GenericMODLType", modalities)
+    if "PossibleGenericMODLType" not in _enums:
+        _enums["PossibleGenericMODLType"] = Enum("PossibleGenericMODLType", [f"P{m}" for m in modalities])
 
 def set_act_modalities(modalities):
-    _enums["ActionMODLType"] = Enum("ActionMODLType", modalities)
-    _enums["PossibleActionMODLType"] = Enum("PossibleActionMODLType", [f"P{m}" for m in modalities])
+    if "ActionMODLType" not in _enums:
+        _enums["ActionMODLType"] = Enum("ActionMODLType", modalities)
+    if "PossibleActionMODLType" not in _enums:
+        _enums["PossibleActionMODLType"] = Enum("PossibleActionMODLType", [f"P{m}" for m in modalities])
 
 def GenericMODLType():
     return _enums["GenericMODLType"]
@@ -88,7 +92,7 @@ class GeneralRML:
         elif mod_type in PossibleGenericMODLType():
             return list(GenericMODLType())[list(PossibleGenericMODLType()).index(mod_type)]
         elif mod_type in ActionMODLType():
-            return list(PossibleActionMODLType)[list(ActionMODLType()).index(mod_type)]
+            return list(PossibleActionMODLType())[list(ActionMODLType()).index(mod_type)]
         elif mod_type in PossibleActionMODLType():
             return list(ActionMODLType())[list(PossibleActionMODLType()).index(mod_type)]
         else:
@@ -391,7 +395,9 @@ class SeparatedRMLTerm:
         return nestings
 
     def __eq__(self, other):
-        return isinstance(other, SeparatedRMLTerm) and self.nestings == other.nestings and self.term == other.term
+        return isinstance(other, SeparatedRMLTerm) and \
+        self.nestings == other.nestings and \
+        self.term == other.term
 
     def __hash__(self):
         return hash((tuple(self.nestings), self.term))

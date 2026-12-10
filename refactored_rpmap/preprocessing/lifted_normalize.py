@@ -23,7 +23,7 @@ def create_itn_action_preds(operators, problem, anc_effs, action_param_dict):
     for i in range(len(operators)):
         if operators[i].name in itn_preds_strs:
             action_pred = get_action_pred(operators[i].name, action_param_dict)
-            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType.PITN, Agent(Variable("itn_agent", ["agent"])))], action_pred)]
+            action_iaps = [SeparatedRMLTerm([NOT_MODL(), Nesting(PossibleActionMODLType().PITN, Agent(Variable("itn_agent", ["agent"])))], action_pred)]
             operators[i] = Action(operators[i].name, operators[i].parameters, operators[i].precondition, create_and(list(operators[i].effect.operands) + action_iaps), derive_condition=operators[i].derive_condition)
             action_intention_f.add(action_pred)
     return set(operators), action_intention_f

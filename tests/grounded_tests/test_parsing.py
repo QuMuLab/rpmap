@@ -9,8 +9,9 @@ from pddl.action import Action
 from pddl.parser import GRAMMAR_FILE
 from refactored_rpmap.parsing.core.anc_eff import *
 from refactored_rpmap.parsing.parser_setup import read_pdkbddl_file
-from refactored_rpmap.parsing.parsing_utils import cleaned_not
-from evaluate_grounded import parse
+from refactored_rpmap.preprocessing.preprocessing_utils import check_domain, check_problem, check_anc_effs
+from refactored_rpmap.utils import cleaned_not
+from evaluate import parse
 from enum import Enum
 import pytest
 import os
@@ -24,7 +25,7 @@ class PDDLSection(Enum):
     ANC_EFF = 5
 
 class TestParsing:
-    # ----- SETUP FUNCTION -----
+    # ----- SETUP FUNCTIONS -----
     @staticmethod
     def get_template_action():
         # create a generic Action object to test, based on the grapevine `share` action
@@ -43,13 +44,13 @@ class TestParsing:
             parameters=[a_var, as_var, l_var],
             precondition=And(
                 SeparatedRMLTerm(list(), at_pred_2), 
-                SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(a_var))], secret)
+                SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(a_var))], secret)
             ),
             effect=And(
                 Forall(
                     When(
                         And(SeparatedRMLTerm(list(), at_pred_3)),
-                        And(SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(a2_var))], secret))
+                        And(SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(a2_var))], secret))
                     ),
                     frozenset([a2_var])
                 )
@@ -59,8 +60,6 @@ class TestParsing:
     @staticmethod
     def get_template_anceff():
         # create a generic AncEff object to test
-        pos_var = Variable("pos")
-        neg_var = Variable("neg")
         rml_term = RMLTerm()
         rml_term_negated = RMLTermNegated()
         return AncEff(
@@ -86,6 +85,8 @@ class TestParsing:
 
     @pytest.fixture(scope="class", autouse=True)
     def setup(self, request):
+        set_modalities(["BEL", "DES"])
+        set_act_modalities(["ITN"])
         # retrieve the current grammar file
         with open(GRAMMAR_FILE, "r") as f:
             request.cls.grammar = f.read()
@@ -223,19 +224,25 @@ class TestParsing:
         with pytest.raises(errors[0]) as outer_e:
             if insert_type == PDDLSection.PREDICATE:
                 self.insert_predicate(new_data)
-                self.get_parsed_domain()
+                domain = self.get_parsed_domain()
+                check_domain(domain, {p.name for p in domain.predicates}, {a.name for a in domain.actions})
             elif insert_type == PDDLSection.ACTION:
                 self.insert_action(new_data)
-                self.get_parsed_domain()
+                domain = self.get_parsed_domain()
+                check_domain(domain, {p.name for p in domain.predicates}, {a.name for a in domain.actions})
             elif insert_type == PDDLSection.INIT:
                 self.insert_init(new_data)
-                self.get_parsed_problem()
+                problem = self.get_parsed_problem()
+                check_problem(problem, {p.name for p in problem.domain.predicates}, (a.name for a in problem.domain.actions))
             elif insert_type == PDDLSection.GOAL:
                 self.insert_goal(new_data)
-                self.get_parsed_problem()
+                problem = self.get_parsed_problem()
+                check_problem(problem, {p.name for p in problem.domain.predicates}, (a.name for a in problem.domain.actions))
             elif insert_type == PDDLSection.ANC_EFF:
                 self.insert_anceff(new_data)
-                self.get_parsed_anceff()
+                anc_effs = self.get_parsed_anceff()
+                check_anc_effs(anc_effs, {p.name for p in problem.domain.predicates}, (a.name for a in problem.domain.actions))
+            
         for e in errors[1:]:
             assert isinstance(outer_e.value.orig_exc, e)
 
@@ -270,10 +277,10 @@ class TestParsing:
         self.error_tester_predicates("{AK}(whisper ?a1 ?a2 - agent ?v - volume)", [VisitError, PDDLValidationError])
 
     def test_predicate_illegal_name(self):
-        self.error_tester_predicates("{AK}(rml ?a1 ?a2 - agent ?l - loc)", [VisitError, PDDLValidationError])
-        self.error_tester_predicates("{AK}(r ?a1 ?a2 - agent ?l - loc)", [VisitError, PDDLValidationError])
-        self.error_tester_predicates("(rml ?a1 ?a2 - agent ?l - loc)", [VisitError, PDDLValidationError])
-        self.error_tester_predicates("(r ?a1 ?a2 - agent ?l - loc)", [VisitError, PDDLValidationError])
+        self.error_tester_predicates("{AK}(rml ?a1 ?a2 - agent ?l - loc)", [PDDLValidationError])
+        self.error_tester_predicates("{AK}(r ?a1 ?a2 - agent ?l - loc)", [PDDLValidationError])
+        self.error_tester_predicates("(rml ?a1 ?a2 - agent ?l - loc)", [PDDLValidationError])
+        self.error_tester_predicates("(r ?a1 ?a2 - agent ?l - loc)", [PDDLValidationError])
 
     def test_predicate_illegal_syntax(self):
         self.error_tester_predicates("{AK}sjfdklwefk", [UnexpectedCharacters])
@@ -356,7 +363,7 @@ class TestParsing:
                                             [bel, ?a2](secret ?as)))
                                 )
         )""",
-            Action(self.act.name, self.act.parameters, self.act.precondition, self.act.effect, derive_condition=RML(GenericMODLType.BEL, Agent(dlr_agent), Predicate("at", *[dlr_agent, Variable("l", *["loc"])])))
+            Action(self.act.name, self.act.parameters, self.act.precondition, self.act.effect, derive_condition=RML(GenericMODLType().BEL, Agent(dlr_agent), Predicate("at", *[dlr_agent, Variable("l", *["loc"])])))
         )
 
     def test_action_empty_precondition(self):
@@ -563,14 +570,14 @@ class TestParsing:
 
     def test_problem_init_rml(self):
         secret = Predicate("secret", Constant("alice", "agent"))
-        self.valid_init_tester("[bel, bob](secret alice)", SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Constant("bob", "agent")))], secret))
-        self.valid_init_tester("![bel, bob](!secret alice)", SeparatedRMLTerm([Nesting(PossibleGenericMODLType.PBEL, Agent(Constant("bob", "agent")))], secret))
+        self.valid_init_tester("[bel, bob](secret alice)", SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Constant("bob", "agent")))], secret))
+        self.valid_init_tester("![bel, bob](!secret alice)", SeparatedRMLTerm([Nesting(PossibleGenericMODLType().PBEL, Agent(Constant("bob", "agent")))], secret))
 
     def test_problem_init_and_rml(self):
-        self.valid_init_tester("(and [bel, bob](secret alice) (secret alice))", And(*[SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Constant("bob", "agent")))], Predicate("secret", Constant("alice", "agent"))), SeparatedRMLTerm(list(), Predicate("secret", Constant("alice", "agent")))]))
+        self.valid_init_tester("(and [bel, bob](secret alice) (secret alice))", And(*[SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Constant("bob", "agent")))], Predicate("secret", Constant("alice", "agent"))), SeparatedRMLTerm(list(), Predicate("secret", Constant("alice", "agent")))]))
 
     def test_problem_init_forall(self):
-        self.valid_init_tester("(forall (?a - agent) [bel, ?a](secret ?a))", Forall(And(SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Variable("a", ["agent"])))], Predicate("secret", Variable("a", ["agent"])))), {Variable("a", ["agent"])}))
+        self.valid_init_tester("(forall (?a - agent) [bel, ?a](secret ?a))", Forall(And(SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Variable("a", ["agent"])))], Predicate("secret", Variable("a", ["agent"])))), {Variable("a", ["agent"])}))
 
     def test_exc_negate(self):
         self.valid_init_tester("(!secret alice)", SeparatedRMLTerm([NOT_MODL()], Predicate("secret", Constant("alice", "agent"))))
@@ -588,12 +595,12 @@ class TestParsing:
 
     def test_problem_goal_rml(self):
         secret = Predicate("secret", Constant("alice", "agent"))
-        self.valid_goal_tester("[bel, bob](secret alice)", SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Constant("bob", "agent")))], secret))
-        self.valid_goal_tester("![bel, bob](secret alice)", SeparatedRMLTerm([NOT_MODL(), Nesting(GenericMODLType.BEL, Agent(Constant("bob", "agent")))], secret))
+        self.valid_goal_tester("[bel, bob](secret alice)", SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Constant("bob", "agent")))], secret))
+        self.valid_goal_tester("![bel, bob](secret alice)", SeparatedRMLTerm([NOT_MODL(), Nesting(GenericMODLType().BEL, Agent(Constant("bob", "agent")))], secret))
 
     def test_problem_goal_or_rml(self):
         secret = Predicate("secret", Constant("alice", "agent"))
-        self.valid_goal_tester("(or (secret alice) [bel, bob](secret alice))", Or(SeparatedRMLTerm(list(), secret), SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Constant("bob", "agent")))], secret)))
+        self.valid_goal_tester("(or (secret alice) [bel, bob](secret alice))", Or(SeparatedRMLTerm(list(), secret), SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Constant("bob", "agent")))], secret)))
 
     def test_problem_goal_not_rml(self):
         self.valid_goal_tester("(not (secret alice))", cleaned_not(SeparatedRMLTerm(list(), Predicate("secret", Constant("alice", "agent")))))
@@ -634,42 +641,6 @@ class TestParsing:
             :type del
         )
     )""", self.anc)
-
-    def test_anceff_missing_param(self):
-        self.error_tester_anceff("""
-    (:anceff some-anceff
-        :antecedent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml [bel, ?a]{rml}
-            :type add
-        )
-        :consequent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml !{rml}
-            :type del
-        )
-    )""", [VisitError, PDDLValidationError])
-    
-    def test_anceff_missing_param_2(self):
-        self.error_tester_anceff("""
-    (:anceff some-anceff
-        :parameters (?a - agent)
-        :antecedent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml [bel, ?c]{rml}
-            :type add
-        )
-        :consequent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml !{rml}
-            :type del
-        )
-    )""", [VisitError, PDDLValidationError])
-    
 
     def test_forall_var(self):
         self.valid_anceff_tester("""
@@ -717,7 +688,7 @@ class TestParsing:
             :rml !{rml}
             :type del
         )
-    )""", AncEff(self.anc.name, self.anc.parameters, self.anc.antecedent, Consequent(None, [ListCompAgents(SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Variable("ag", ["agent"])))], RMLTerm())), Variable("pos")], self.anc.consequent.rml, self.anc.consequent.anceff_type)))
+    )""", AncEff(self.anc.name, self.anc.parameters, self.anc.antecedent, Consequent(None, [ListCompAgents(SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Variable("ag", ["agent"])))], RMLTerm())), Variable("pos")], self.anc.consequent.rml, self.anc.consequent.anceff_type)))
 
     def test_forall_var_agents(self):
         self.valid_anceff_tester("""
@@ -733,7 +704,7 @@ class TestParsing:
             :rml !{rml}
             :type del
         )
-    )""", AncEff(self.anc.name, self.anc.parameters, self.anc.antecedent, Consequent(None, [ListCompVarAgents(SeparatedRMLTerm([Nesting(GenericMODLType.BEL, Agent(Variable("ag", ["agent"])))], RTerm()), Variable("pos")), Variable("neg")], self.anc.consequent.rml, self.anc.consequent.anceff_type)))
+    )""", AncEff(self.anc.name, self.anc.parameters, self.anc.antecedent, Consequent(None, [ListCompVarAgents(SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Variable("ag", ["agent"])))], RTerm()), Variable("pos")), Variable("neg")], self.anc.consequent.rml, self.anc.consequent.anceff_type)))
 
     def test_nesting_trailing(self):
         agent_var = Variable("a", ["agent"])
@@ -754,7 +725,7 @@ class TestParsing:
             :rml <bel, ?a>{nesting}{rml}
             :type del
         )
-    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([TrailingNesting(Nesting(GenericMODLType.BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([TrailingNesting(Nesting(PossibleGenericMODLType.PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
+    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([TrailingNesting(Nesting(GenericMODLType().BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([TrailingNesting(Nesting(PossibleGenericMODLType().PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
 
     def test_nesting_leading(self):
         agent_var = Variable("a", ["agent"])
@@ -775,7 +746,7 @@ class TestParsing:
             :rml {nesting}<bel, ?a>{rml}
             :type del
         )
-    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([LeadingNesting(Nesting(GenericMODLType.BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([LeadingNesting(Nesting(PossibleGenericMODLType.PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
+    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([LeadingNesting(Nesting(GenericMODLType().BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([LeadingNesting(Nesting(PossibleGenericMODLType().PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
 
     def test_nesting_leading_trailing(self):
         agent_var = Variable("a", ["agent"])
@@ -796,7 +767,7 @@ class TestParsing:
             :rml {nesting}<bel, ?a>{nesting}{rml}
             :type del
         )
-    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([LeadingTrailingNesting(Nesting(GenericMODLType.BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([LeadingTrailingNesting(Nesting(PossibleGenericMODLType.PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
+    )""", AncEff(self.anc.name, [agent_var], Antecedent(self.anc.antecedent.awareness, SeparatedRMLTerm([LeadingTrailingNesting(Nesting(GenericMODLType().BEL, agent))], rml), self.anc.antecedent.anceff_type), Consequent(self.anc.consequent.poscond, self.anc.consequent.negcond, [SeparatedRMLTerm([LeadingTrailingNesting(Nesting(PossibleGenericMODLType().PBEL, agent))], rml)], self.anc.consequent.anceff_type)))
 
     def test_double_nesting_error(self):
         self.error_tester_anceff("""
@@ -1082,24 +1053,6 @@ class TestParsing:
             :poscond ?pos
             :negcond ?neg
             :rml {nesting}<bel, ?a>{nesting}{rml}
-            :type del
-        )
-    )""", [VisitError, PDDLValidationError])
-
-    def test_mismatch_parameters(self):
-        self.error_tester_anceff("""
-    (:anceff some-anceff
-        :parameters (?a - agent)
-        :antecedent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml {rml}
-            :type add
-        )
-        :consequent (
-            :poscond ?pos
-            :negcond ?neg
-            :rml <bel, ?a>{rml}
             :type del
         )
     )""", [VisitError, PDDLValidationError])

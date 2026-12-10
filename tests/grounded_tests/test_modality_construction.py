@@ -1,19 +1,25 @@
 from refactored_rpmap.parsing.core.anc_eff import *
-from refactored_rpmap.parsing.parsing_utils import cleaned_not
+from refactored_rpmap.utils import cleaned_not
+from refactored_rpmap.parsing.core.domain import set_modalities, set_act_modalities
 import pytest
 
 
 class TestModalityConstruction:
+    @pytest.fixture(scope="class", autouse=True)
+    def setup(self, request):
+        set_modalities(["BEL", "DES"])
+        set_act_modalities(["ITN"])
+
     def get_vars(self):
         agent1 = Agent(Constant("alice", "agent"))
         agent2 = Agent(Constant("bob", "agent"))
         agent3 = Agent(Constant("cindy", "agent"))
-        BEL = Nesting(GenericMODLType.BEL, agent1)
-        DES = Nesting(GenericMODLType.DES, agent2)
-        ITN = Nesting(ActionMODLType.ITN, agent3)
-        PBEL = Nesting(PossibleGenericMODLType.PBEL, agent1)
-        PDES = Nesting(PossibleGenericMODLType.PDES, agent2)
-        PITN = Nesting(PossibleActionMODLType.PITN, agent3)
+        BEL = Nesting(GenericMODLType().BEL, agent1)
+        DES = Nesting(GenericMODLType().DES, agent2)
+        ITN = Nesting(ActionMODLType().ITN, agent3)
+        PBEL = Nesting(PossibleGenericMODLType().PBEL, agent1)
+        PDES = Nesting(PossibleGenericMODLType().PDES, agent2)
+        PITN = Nesting(PossibleActionMODLType().PITN, agent3)
         NOT = NOT_MODL()
         pred = Predicate("secret")
         pred_negated = Predicate("secret", negated=True)
@@ -86,7 +92,7 @@ class TestModalityConstruction:
         with pytest.raises(TypeError):
             BEL(DES(pred))(pred)
         with pytest.raises(PDDLValidationError):
-            RML(GenericMODLType.BEL, BEL.agent, None)
+            RML(GenericMODLType().BEL, BEL.agent, None)
         with pytest.raises(PDDLValidationError):
             ITN(BEL)
         with pytest.raises(PDDLValidationError):
