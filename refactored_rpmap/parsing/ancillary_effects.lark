@@ -73,7 +73,7 @@ pred_term: [EXC] LCRL PRED_NAME RCRL
 
 nesting_term: LCRL NESTING_NAME RCRL
 
-terminal_rml_or_pred: rml_term | pred_term | predicate
+terminal_rml_or_pred: rml_term | pred_term | terminal_predicate
 
 terminal_rml_or_pred_no_neg: rml_term_no_neg | pred_term_no_neg
 

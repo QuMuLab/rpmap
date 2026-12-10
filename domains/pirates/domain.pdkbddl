@@ -18,9 +18,6 @@
         (treasure-at ?t - treasure ?l - loc)
         (got-treasure ?a - agent ?t - treasure)
         {AK}(enemy-base ?l - loc)
-        ;; (move ?a - agent ?l1 ?l2 - loc)
-        ;; (fight ?a1 ?a2 - agent ?l - loc)
-        ;; (search-for-treasure ?a - agent ?t - treasure ?l  - loc)
     )
 
     (:action move
