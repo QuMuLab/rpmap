@@ -20,7 +20,8 @@ class TestApplyAncEffsSingle:
             grammar = f.read()
         # we instantiate the ApplyAncEffs class with empty templates for the ancillary effects, domain, and problem
         parse_result = parse(grammar, "\n".join(read_pdkbddl_file(os.path.join(*(os.getcwd().split() + ["tests", "parsing_templates", "problem_template_default_anc_effs.pdkbddl"])))))
-        anc_effs, grounded_domain, grounded_problem = [anc_eff for anc_eff_set in parse_result[1] for anc_eff in anc_eff_set], parse_result[0], parse_result[2]
+        anc_effs, domain, problem = [anc_eff for anc_eff_set in parse_result[1] for anc_eff in anc_eff_set], parse_result[0], parse_result[2]
+        anc_effs, grounded_domain, grounded_problem = ground(anc_effs, domain, problem)
         for anc_eff in anc_effs:
             setattr(request.cls, anc_eff.name.replace("-", "_"), anc_eff)
         request.cls.apply_anc_effs = ApplyAncEffsGrounded(anc_effs, grounded_domain, grounded_problem)
@@ -53,7 +54,7 @@ class TestApplyAncEffsSingle:
     @pytest.fixture(autouse=True)
     def reset_data(self):
         yield
-        self.apply_anc_effs.reset()
+        self.apply_anc_effs._reset()
 
     def apply_anc_eff_helper(self, anc_eff, next_term, awareness = False, derive_condition = "never"):
         self.apply_anc_effs.start = time.time()
@@ -144,7 +145,7 @@ class TestApplyAncEffsSingle:
 
     # ----- MUTUAL AWARENESS (POSITIVE) -----
     def test_mutual_awareness_pos_dc_srt(self):
-        assert set(self.apply_anc_eff_helper(self.mutual_awareness_pos__belief, self.srt, awareness=self.mutual_awareness_pos__belief.antecedent.awareness, derive_condition=self.derive_condition)) == set([self.apply_anc_effs._sorted_str(term) for term in [When(create_and([self.des_alice(self.pred)]), create_and([self.bel_alice(self.pred)])), When(create_and([self.des_bob(self.pred)]), create_and([self.bel_bob(self.pred)])), When(create_and([self.des_cindy(self.pred)]), create_and([self.bel_cindy(self.pred)]))]])
+        assert set(self.apply_anc_eff_helper(self.mutual_awareness_pos__belief, self.srt, awareness=self.mutual_awareness_pos__belief.antecedent.awareness, derive_condition=self.derive_condition)) == set([self.apply_anc_effs._sorted_str(term) for term in [When(create_and([self.bel_alice(self.des_alice(self.pred))]), create_and([self.bel_alice(self.pred)])), When(create_and([self.bel_bob(self.des_bob(self.pred))]), create_and([self.bel_bob(self.pred)])), When(create_and([self.bel_cindy(self.des_cindy(self.pred))]), create_and([self.bel_cindy(self.pred)]))]])
 
     def test_mutual_awareness_pos_poscond_dc_srt(self):
         assert set(self.apply_anc_eff_helper(self.mutual_awareness_pos__belief, When(create_and([self.srt2]), create_and([self.srt])), awareness=self.mutual_awareness_pos__belief.antecedent.awareness, derive_condition=self.derive_condition)) == set([self.apply_anc_effs._sorted_str(term) for term in [When(create_and([self.des_alice(self.pred), self.bel_alice(self.pred2)]), create_and([self.bel_alice(self.pred)])), When(create_and([self.des_bob(self.pred), self.bel_bob(self.pred2)]), create_and([self.bel_bob(self.pred)])), When(create_and([self.des_cindy(self.pred), self.bel_cindy(self.pred2)]), create_and([self.bel_cindy(self.pred)]))]])

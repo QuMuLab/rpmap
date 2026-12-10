@@ -19,7 +19,8 @@ class TestUnification:
             grammar = f.read()
         # we instantiate the ApplyAncEffs class with empty templates for the ancillary effects, domain, and problem
         parse_result = parse(grammar, "\n".join(read_pdkbddl_file(os.path.join(*(os.getcwd().split() + ["tests", "parsing_templates", "problem_template.pdkbddl"])))))
-        anc_effs, grounded_domain, grounded_problem = [anc_eff for anc_eff_set in parse_result[1] for anc_eff in anc_eff_set], parse_result[0], parse_result[2]
+        anc_effs, domain, problem = [anc_eff for anc_eff_set in parse_result[1] for anc_eff in anc_eff_set], parse_result[0], parse_result[2]
+        anc_effs, grounded_domain, grounded_problem = ground(anc_effs, domain, problem)
         request.cls.apply_anc_effs = ApplyAncEffsGrounded(anc_effs, grounded_domain, grounded_problem)
         # set up some template data
         request.cls.bel = Nesting(GenericMODLType().BEL, Agent(Variable("a", ["agent"])))
@@ -41,7 +42,7 @@ class TestUnification:
     @pytest.fixture(autouse=True)
     def reset_data(self):
         yield
-        self.apply_anc_effs.reset()
+        self.apply_anc_effs._reset()
 
     # ----- antecedent: {pred} -----
     def test_add_pred(self):
