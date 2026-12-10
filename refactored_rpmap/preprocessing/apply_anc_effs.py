@@ -6,6 +6,7 @@ from pddl.core import Domain, Problem
 from pddl.logic.base import And
 from pddl.logic.effects import When, Forall
 from ..parsing.core.anc_eff import *
+from ..parsing.core.anc_eff import GenericMODLType
 from ..utils import cleaned_not, create_and, create_valuations
 from .preprocessing_utils import ground_formula
 
@@ -367,7 +368,7 @@ class ApplyAncEffs(ABC):
         conds = self._get_conds(anc_eff_cons.poscond, anc_eff_cons.negcond, next_term)
         # the derive condition is specified in the domain as part of the action and is already grounded
         if awareness and isinstance(derive_condition, SeparatedRMLTerm):
-            conds.extend(self._ground_cond_or_rml(derive_condition))
+            conds.extend(self._ground_cond_or_rml(SeparatedRMLTerm([Nesting(GenericMODLType().BEL, Agent(Variable("dlr__agent", ["agent"])))] + derive_condition.nestings, derive_condition.term)))
         eff = []
         for term in anc_eff_cons.rml: 
             for g_term in self._ground_cond_or_rml(term):
@@ -555,7 +556,7 @@ class ApplyAncEffsLifted(ApplyAncEffs):
                     # all negation possibilities
                     for negation_status in (True, False):
                         # generate all possible combinations of generic MODL types for the given depth
-                        for generic_modl_permutation in list(itertools.product({*GenericMODLType, *PossibleGenericMODLType}, repeat=depth)):
+                        for generic_modl_permutation in list(itertools.product({*GenericMODLType(), *PossibleGenericMODLType()}, repeat=depth)):
                             # generate some agent variable names separate from any term names currently being used
                             agent_vars = [Variable(f"agent_{i}", ["agent"]) for i in range(depth)]
                             for agent_var in agent_vars:
@@ -768,7 +769,7 @@ class ApplyAncEffsGrounded(ApplyAncEffs):
             for p in preds_only:
                 if not p.always_known:
                     for negation_status in (True, False):
-                        for generic_modl_permutation in list(itertools.product({*GenericMODLType, *PossibleGenericMODLType}, repeat=depth)):
+                        for generic_modl_permutation in list(itertools.product({*GenericMODLType(), *PossibleGenericMODLType()}, repeat=depth)):
                             for agent_permutation in list(itertools.product(self.agents.values(), repeat=depth)):
                                 variant_nestings = [NOT_MODL()] if negation_status else list() 
                                 variant_nestings.extend([Nesting(generic_modl_permutation[i], Agent(Constant(agent_permutation[i], "agent"))) for i in range(depth)])

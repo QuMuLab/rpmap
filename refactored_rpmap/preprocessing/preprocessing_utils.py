@@ -8,7 +8,7 @@ from ..utils import cleaned_not, create_and, create_valuations
 def check_intention_error(srt: SeparatedRMLTerm, action_names: Sequence[str]):
     if srt.nestings:
         n = srt.nestings[-1]
-        if isinstance(n, Nesting) and (isinstance(n.mod_type, ActionMODLType) or isinstance(n.mod_type, PossibleActionMODLType)):
+        if isinstance(n, Nesting) and (isinstance(n.mod_type, ActionMODLType()) or isinstance(n.mod_type, PossibleActionMODLType())):
             if srt.term.name in action_names:
                 return
             raise PDDLValidationError(f"Cannot intend a predicate {srt.term}; you can only intend an action.")
@@ -31,7 +31,7 @@ def gather_itn_preds(formula):
                             mod_type = n.modl.mod_type
                         else:
                             raise PDDLValidationError(f"Unknown nesting type {type(n)}.")
-                        if isinstance(mod_type, ActionMODLType) or isinstance(mod_type, PossibleActionMODLType):
+                        if isinstance(mod_type, ActionMODLType()) or isinstance(mod_type, PossibleActionMODLType()):
                             itn_preds.add(fo.term)
         elif isinstance(fo, ForallCondition):
             itn_preds.update(gather_itn_preds([fo.condition]))

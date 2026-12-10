@@ -13,17 +13,27 @@ from ..parsing_utils import return_option
 
 # ----- CLASSES -----
 
-class GenericMODLType(Enum):
-    pass
+_enums = {}
 
-class PossibleGenericMODLType(Enum):
-    pass
+def set_modalities(modalities):
+    _enums["GenericMODLType"] = Enum("GenericMODLType", modalities)
+    _enums["PossibleGenericMODLType"] = Enum("PossibleGenericMODLType", [f"P{m}" for m in modalities])
 
-class ActionMODLType(Enum):
-    pass
+def set_act_modalities(modalities):
+    _enums["ActionMODLType"] = Enum("ActionMODLType", modalities)
+    _enums["PossibleActionMODLType"] = Enum("PossibleActionMODLType", [f"P{m}" for m in modalities])
 
-class PossibleActionMODLType(Enum):
-    pass
+def GenericMODLType():
+    return _enums["GenericMODLType"]
+
+def PossibleGenericMODLType():
+    return _enums["PossibleGenericMODLType"]
+
+def ActionMODLType():
+    return _enums["ActionMODLType"]
+
+def PossibleActionMODLType():
+    return _enums["PossibleActionMODLType"]
 
 class AncEffType(Enum):
     ADD = 1
@@ -53,7 +63,7 @@ class Agent:
 class GeneralRML:
     def __init__(self, mod_type: GenericMODLType | PossibleGenericMODLType | ActionMODLType | PossibleActionMODLType, agent: Agent, child: GeneralRML | Predicate = None):
         if child:
-            if (mod_type in ActionMODLType or mod_type in PossibleActionMODLType) and not isinstance(child, Predicate) and not isinstance(child, NOT_MODL) and not isinstance(child, BLANK_MODL):
+            if (mod_type in ActionMODLType() or mod_type in PossibleActionMODLType()) and not isinstance(child, Predicate) and not isinstance(child, NOT_MODL) and not isinstance(child, BLANK_MODL):
                 raise PDDLValidationError("Cannot apply an Action MODL to another MODL.")
         self._mod_type = mod_type
         self._agent = agent
@@ -73,14 +83,14 @@ class GeneralRML:
 
     @staticmethod
     def _get_counterpart_modl(mod_type: GenericMODLType | PossibleGenericMODLType | ActionMODLType | PossibleActionMODLType):
-        if mod_type in GenericMODLType:
-            return list(PossibleGenericMODLType)[list(GenericMODLType).index(mod_type)]
-        elif mod_type in PossibleGenericMODLType:
-            return list(GenericMODLType)[list(PossibleGenericMODLType).index(mod_type)]
-        elif mod_type in ActionMODLType:
-            return list(PossibleActionMODLType)[list(ActionMODLType).index(mod_type)]
-        elif mod_type in PossibleActionMODLType:
-            return list(ActionMODLType)[list(PossibleActionMODLType).index(mod_type)]
+        if mod_type in GenericMODLType():
+            return list(PossibleGenericMODLType())[list(GenericMODLType()).index(mod_type)]
+        elif mod_type in PossibleGenericMODLType():
+            return list(GenericMODLType())[list(PossibleGenericMODLType()).index(mod_type)]
+        elif mod_type in ActionMODLType():
+            return list(PossibleActionMODLType)[list(ActionMODLType()).index(mod_type)]
+        elif mod_type in PossibleActionMODLType():
+            return list(ActionMODLType())[list(PossibleActionMODLType()).index(mod_type)]
         else:
             raise PDDLValidationError(f"Unknown modl type {mod_type}")
 
@@ -93,7 +103,7 @@ class GeneralRML:
 
     def __repr__(self):
         child = repr(self.child) if self.child else ""
-        return f"[{self.mod_type.name}, {self.agent}]{child}" if self.mod_type in GenericMODLType or self.mod_type in ActionMODLType else f"<{self.mod_type.name[1:]}, {self.agent}>{child}"
+        return f"[{self.mod_type.name}, {self.agent}]{child}" if self.mod_type in GenericMODLType() or self.mod_type in ActionMODLType() else f"<{self.mod_type.name[1:]}, {self.agent}>{child}"
 
     def __eq__(self, other):
         return (
@@ -633,7 +643,7 @@ def modl(self, args):
     if not hard_modality:
         term_name = "P" + term_name
     for modl_type in possible_classes:
-        if term_name in [m.name for m in modl_type]:
+        if term_name in [m.name for m in modl_type()]:
             if isinstance(args[4], Constant):
                 if args[4].name not in self.agents if isinstance(self, DomainTransformer) else self._domain_transformer.agents:
                     raise PDDLValidationError(f"Unknown agent {args[4].name} referenced.")
@@ -641,7 +651,7 @@ def modl(self, args):
             else:
                 args[4]._type_tags = frozenset(["agent"])
             modls = [NOT_MODL()] if args[0] else []
-            modls.append(Nesting(modl_type[term_name], Agent(args[4])))
+            modls.append(Nesting(modl_type()[term_name], Agent(args[4])))
             return modls
     raise PDDLValidationError(f"MODL Type {term_name} is not specified in any of the MODLType categories in 'anc_eff.py.'")
 

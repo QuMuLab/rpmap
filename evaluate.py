@@ -130,7 +130,7 @@ def evaluate(dom, prob, grounded, agent_ref_cap):
     eval_single(dom, prob, get_num_agents(prob), AncEffDomProbParser(create_updated_grammar_file(grounded)), grounded, agent_ref_cap)
 
 if __name__ == "__main__":
-    evaluate(dom="proselytize", prob=3, grounded=True, agent_ref_cap=3)
+    evaluate(dom="proselytize", prob=3, grounded=False, agent_ref_cap=3)
 
     # p = argparse.ArgumentParser()
     # p.add_argument("domain")

@@ -17,9 +17,8 @@ from pddl.logic.terms import Variable, Constant
 from pddl.parser import domain, GRAMMAR_FILE
 from pddl._validation import Types, TypeChecker
 from textwrap import indent
-from .anc_eff import atomic_formula_term, get_constants, get_vars_only, modl, RML, SeparatedRMLTerm, NOT_MODL, get_vars_names
+from .anc_eff import *
 import warnings
-from . import anc_eff as anc_eff_module
 from enum import Enum
 
 # ----- TRANSFORMER FUNCTIONS -----
@@ -95,14 +94,12 @@ def return_token_val(self, args):
 
 def act_modalities(self, args):
     self.act_modalities = {a.upper() for a in args[1:-1]}
-    anc_eff_module.ActionMODLType = Enum("ActionMODLType", self.act_modalities)
-    anc_eff_module.PossibleActionMODLType = Enum("PossibleActionMODLType", [f"P{m}" for m in self.act_modalities])
+    set_act_modalities(self.act_modalities)
     return {"act_modalities": self.act_modalities}
 
 def modalities(self, args):
     self.modalities = [a.upper() for a in args[1:-1]]
-    anc_eff_module.GenericMODLType = Enum("GenericMODLType", self.modalities)
-    anc_eff_module.PossibleGenericMODLType = Enum("PossibleGenericMODLType", [f"P{m}" for m in self.modalities])
+    set_modalities(self.modalities)
     return {"modalities": self.modalities}
 
 # ----- STRING AND PRINT FUNCTIONS -----
