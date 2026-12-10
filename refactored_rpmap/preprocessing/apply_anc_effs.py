@@ -474,14 +474,15 @@ class ApplyAncEffs(ABC):
         pass
 
 class ApplyAncEffsLifted(ApplyAncEffs):
-    def __init__(self, anc_effs: list[AncEff], domain: Domain, problem: Problem, agent_ref_cap: int = 10, effs_to_apply: list[str] = None):
+    def __init__(self, anc_effs: list[AncEff], domain: Domain, problem: Problem, effs_to_apply: list[str] = None):
         anc_effs = {a.name: a for a in anc_effs}
         self.anc_effs = (
             {a: anc_effs[a] for a in anc_effs if a in effs_to_apply}
             if effs_to_apply
             else anc_effs
         )
-        self.agent_ref_cap = agent_ref_cap
+        # 10 is the default value if none are provided
+        self.agent_ref_cap = problem.agent_ref_cap if hasattr(problem, "agent_ref_cap") else 10
         self.current_lifted_vars = set()
         self.domain: Domain = domain
         self.problem: Problem = problem

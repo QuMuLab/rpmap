@@ -17,6 +17,10 @@ from textwrap import indent
 
 # ----- TRANSFORMER FUNCTIONS -----
 
+def agent_ref_cap_transformer(self, args):
+    """Transformer for the problem depth."""
+    return ("agent_ref_cap", int(args[2].value))
+
 def projection_transformer(self, args):
     """Transformer for the problem depth."""
     args = basic_tokens_transformer(self, args)
@@ -77,16 +81,19 @@ def new_problem_str(self):
 
 def new_init_problem(self, *args, **kwargs):
     """New init function for the problem that takes depth, task, init type, and plan into account."""
-    self.depth = kwargs["depth"]  # store the depth
-    self.task = kwargs["task"]  # store the task
-    self.init_type = kwargs["init_type"]  # store the init type
-    self.plan = kwargs["plan"] # store the plan
-    self.projection = kwargs["projection"]  # store the projection
-    kwargs.pop("projection")
+    self.depth = kwargs["depth"]
+    self.task = kwargs["task"]
+    self.init_type = kwargs["init_type"]
+    self.plan = kwargs["plan"]
+    self.projection = kwargs["projection"]
+    if "agent_ref_cap" in kwargs:
+        self.agent_ref_cap = kwargs["agent_ref_cap"]
+        kwargs.pop("agent_ref_cap")
     kwargs.pop("depth")
     kwargs.pop("task")
     kwargs.pop("init_type")
     kwargs.pop("plan")
+    kwargs.pop("projection")
     self.orig_init(*args, **kwargs)
 
 def is_literal_modified(formula: Formula) -> bool:
@@ -158,9 +165,10 @@ def construct_problem_grammar():
     modify_problem_classes_and_transformer()
     replace_in_grammar(
         "LPAR DEFINE problem_def problem_domain [requirements] [objects] init goal [metric_spec] RPAR",
-        "LPAR DEFINE problem_def problem_domain [objects] projection depth task init_type init goal [metric_spec] [plan_def] RPAR"
+        "LPAR DEFINE problem_def problem_domain [agent_ref_cap] [objects] projection depth task init_type init goal [metric_spec] [plan_def] RPAR"
     )
     # inject the basic problem tokens
+    inject_problem_grammar("AGENT_REF_CAP", "\":agent_ref_cap\"", basic_token_transformer)
     inject_problem_grammar("PROJECTION", "\":projection\"", basic_token_transformer)
     inject_problem_grammar("DEPTH", "\":depth\"", basic_token_transformer)
     inject_problem_grammar("TASK", "\":task\"", basic_token_transformer)
@@ -186,6 +194,7 @@ def construct_problem_grammar():
     inject_problem_grammar("terminal_predicate_constant_problem", "LPAR [EXC] predicate problem__constant* RPAR", terminal_predicate)
     inject_problem_grammar("atomic_formula_name", "problem_modl* terminal_predicate_constant_problem", atomic_formula_term)
     inject_problem_grammar("problem_modl", "[EXC] LSQB modl_term COMMA problem__constant RSQB | [EXC] LESSER_OP modl_term COMMA problem__constant GREATER_OP", modl)
+    inject_problem_grammar("agent_ref_cap", "LPAR AGENT_REF_CAP NUMBER RPAR", agent_ref_cap_transformer)
     inject_problem_grammar("projection", "LPAR PROJECTION RPAR", projection_transformer)
     inject_problem_grammar("depth", "LPAR DEPTH NUMBER RPAR", depth_transformer)
     inject_problem_grammar("task", "LPAR TASK require_task_key RPAR", task_transformer)

@@ -1,3 +1,5 @@
+import argparse
+import sys
 from refactored_rpmap.preprocessing.apply_anc_effs import ApplyAncEffsGrounded, ApplyAncEffsLifted
 from refactored_rpmap.parsing.core.domain import construct_domain_grammar
 from refactored_rpmap.parsing.core.problem import construct_problem_grammar
@@ -79,7 +81,7 @@ def get_parsing_result(pdkbddl_str):
     grammar = create_updated_grammar_file()
     return parse(grammar, pdkbddl_str)
 
-def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
+def eval_single(dom, problem_num, num_agents, parser, grounded):
     base_path = os.path.join("domains", dom)
     domain_path = os.path.join(base_path, "domain.pdkbddl")
     db_path = os.path.join("evaluation_data", f"{dom}_evaluation.csv")
@@ -114,7 +116,7 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
         domain, problem, anc_effs_count = ApplyAncEffsGrounded(anc_effs, domain, problem).apply_anc_effs()
     else:
         anc_effs, domain = apply_and_check_intention(anc_effs, domain, problem)
-        domain, problem, anc_effs_count = ApplyAncEffsLifted(anc_effs, domain, problem, agent_ref_cap).apply_anc_effs()
+        domain, problem, anc_effs_count = ApplyAncEffsLifted(anc_effs, domain, problem).apply_anc_effs()
     pddl.core.Domain.post_processing_print = True
     pddl.core.Domain.grounded = grounded
     pddl.core.Action.post_processing_print = True
@@ -126,27 +128,20 @@ def eval_single(dom, problem_num, num_agents, parser, grounded, agent_ref_cap):
         writer.writerows([[dom, problem_num, num_agents, problem.depth, anc_effs_count, round(preprocessing_time, 2)]])
     print("Done preprocessing! Planning...")
 
-def evaluate(dom, prob, grounded, agent_ref_cap):
-    eval_single(dom, prob, get_num_agents(prob), AncEffDomProbParser(create_updated_grammar_file(grounded)), grounded, agent_ref_cap)
+def evaluate(dom, prob, grounded):
+    eval_single(dom, prob, get_num_agents(prob), AncEffDomProbParser(create_updated_grammar_file(grounded)), grounded)
 
 if __name__ == "__main__":
-    evaluate(dom="proselytize", prob=3, grounded=False, agent_ref_cap=3)
+    # evaluate(dom="proselytize", prob=3, grounded=False)
+    p = argparse.ArgumentParser()
+    p.add_argument("domain")
+    p.add_argument("i", type=int)
+    p.add_argument("mode", choices=["solve", "write-plan"])
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--ground", action="store_true")
+    args = p.parse_args()
 
-    # p = argparse.ArgumentParser()
-    # p.add_argument("domain")
-    # p.add_argument("i", type=int)
-    # p.add_argument("mode", choices=["solve", "write-plan"])
-    # group = p.add_mutually_exclusive_group()
-    # group.add_argument("--disable-cap", action="store_true")
-    # group.add_argument("--ground", action="store_true")
-    # group.add_argument("--set-cap", type=int, metavar="N")
-    # args = p.parse_args()
-
-    # if args.mode == "solve":
-    #     if args.disable_cap:
-    #         args.set_cap = sys.maxsize
-    #     if not args.set_cap:
-    #         args.set_cap = AGENT_REF_CAP
-    #     evaluate(args.domain, args.i, args.ground, args.set_cap)
-    # else:
-    #     write_plan_output(args.domain)
+    if args.mode == "solve":
+        evaluate(args.domain, args.i, args.ground)
+    else:
+        write_plan_output(args.domain)

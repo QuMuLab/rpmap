@@ -4,9 +4,8 @@
 {include:ancillary_effects__belief-desire.pdkbddl}
 
 (define (problem depth_2_agents_3)
-
     (:domain proselytize)
-
+    (:agent_ref_cap 3)
     (:objects l1 l2 - loc)
 
     (:projection )

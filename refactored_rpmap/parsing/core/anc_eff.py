@@ -645,7 +645,7 @@ def modl(self, args):
     for modl_type in possible_classes:
         if term_name in [m.name for m in modl_type()]:
             if isinstance(args[4], Constant):
-                if args[4].name not in self.agents if isinstance(self, DomainTransformer) else self._domain_transformer.agents:
+                if args[4].name not in (self.agents if isinstance(self, DomainTransformer) else self._domain_transformer.agents):
                     raise PDDLValidationError(f"Unknown agent {args[4].name} referenced.")
                 args[4] = Constant(args[4].name, "agent")
             else:

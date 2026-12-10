@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     cat <<EOF
-Usage: $0 <domain> [--disable-cap | --ground | --set-cap <integer>]
+Usage: $0 <domain> [--ground]
        $0 -h | --help
 
 Options:
-  <str> --disable-cap        Disable the variable cap. WARNING: If you have ancillary effects that trigger an infinite loop, this can cause it to run infinitely!
-  <str> --ground             Ground the domain explicitly, instead of letting the planner choose what to ground. Recommended if you insist on having ancillary effects that trigger an infinite loop, and require guaranteed soundness.
-  <str> --set-cap <int>      Set the loop cap to <int>. Recommended if you have ancillary effects that trigger an infinite (or large) loop, and you care more about generating plans quickly than soundness.
-  -h, --help                 Show this help and exit.
-
+  --ground         Ground the domain explicitly, instead of letting the planner
+                   choose what to ground. Recommended if you insist on having
+                   ancillary effects that trigger an infinite loop, and require
+                   guaranteed soundness.
+  -h, --help       Show this help and exit.
 EOF
 }
 
@@ -35,14 +36,9 @@ extra=()
 
 if [[ $# -ge 2 ]]; then
     case "$2" in
-        --disable-cap|--ground)
-            [[ $# -eq 2 ]] || die "$2 takes no extra arguments"
+        --ground)
+            [[ $# -eq 2 ]] || die "--ground takes no extra arguments"
             extra=("$2")
-            ;;
-        --set-cap)
-            [[ $# -eq 3 ]] || die "--set-cap requires exactly one integer"
-            [[ $3 =~ ^-?[0-9]+$ ]] || die "--set-cap requires an integer, got '$3'"
-            extra=("$2" "$3")
             ;;
         *)
             die "unknown option '$2'"
@@ -66,7 +62,8 @@ for ((i=1; i<=10; i++)); do
             last_line="$(printf "%s\n" "$plan_out" | tail -n 1)"
             printf "%s\n" "$last_line" > time_output.txt
             mv sas_plan "domains/$domain/plan_$i.txt"
-            python3 evaluate.py "$domain" "$i" write-plan ${extra[@]+"${extra[@]}"}
+            "$script_dir/atomic_plan.sh" "domains/$domain/plan_$i.txt"
+            python3 -W ignore evaluate.py "$domain" "$i" write-plan ${extra[@]+"${extra[@]}"} 
             rm time_output.txt
         else
             echo "No plan found."
