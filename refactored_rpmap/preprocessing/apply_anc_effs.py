@@ -441,13 +441,13 @@ class ApplyAncEffs(ABC):
             if isinstance(next_term, When):
                 next_term = ApplyAncEffs._simplify_against_precondition(next_term, action.precondition if action else And())
                 if not next_term:
-                    return False
+                    return False, next_term
             if isinstance(next_term, And):
                 # split this up to add to the conds to process and continue
                 for o in next_term.operands:
                     o.id = ApplyAncEffs._gen_id(o)
                 condleft.extend(next_term.operands)
-                return False
+                return False, next_term
             if isinstance(next_term, When):
                 already_subsumed = False
                 to_del = []
@@ -462,12 +462,12 @@ class ApplyAncEffs(ABC):
                             if ApplyAncEffs._check_a_subsumed_by_b(term.condition, next_term.condition):
                                 to_del.append(term)
                 if already_subsumed:
-                    return False
+                    return False, next_term
                 for td in to_del:
                     del processed_conds[ApplyAncEffs._sorted_str(ApplyAncEffs._term_to_rml(td))]
             processed_conds[next_term_rep] = next_term
-            return True
-        return False
+            return True, next_term
+        return False, next_term
 
     @abstractmethod
     def _apply_anc_effs_to_action(self, next_term, action = None, anc_effs = None):
@@ -607,7 +607,8 @@ class ApplyAncEffsLifted(ApplyAncEffs):
         parent_trace = {next_term.id: None}
         anc_effs_count = 0
         while condleft:
-            if self._simplify_w_pre_check_sub(condleft, processed_conds, action):
+            not_subsumed, next_term = self._simplify_w_pre_check_sub(condleft, processed_conds, action)
+            if not_subsumed:
                 for anc_eff in anc_effs.values():
                     if self._check_ant_match(anc_eff.antecedent.rml, anc_eff.antecedent.anceff_type, next_term, anc_eff.antecedent.awareness, action.derive_condition if action else "never"):
                         self.current_vars.update(get_vars_only(next_term))
@@ -812,7 +813,8 @@ class ApplyAncEffsGrounded(ApplyAncEffs):
         condleft = [next_term]
         processed_conds = dict()
         while condleft:
-            if self._simplify_w_pre_check_sub(condleft, processed_conds, action):
+            not_subsumed, next_term = self._simplify_w_pre_check_sub(condleft, processed_conds, action)
+            if not_subsumed:
                 for anc_eff in anc_effs.values():
                     if self._check_ant_match(anc_eff.antecedent.rml, anc_eff.antecedent.anceff_type, next_term, anc_eff.antecedent.awareness, action.derive_condition if action else "never"):
                         new_terms = self._apply_anc_eff_all_anceff_vars(anc_eff, next_term, anc_eff.antecedent.awareness, action.derive_condition if action else "never")
